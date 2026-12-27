@@ -159,7 +159,8 @@ function mood() {
 
 const IDLE_LIMIT = 15 * 60; // seconds without mouse/keyboard before auto-pause (long enough to read or write notes)
 let idleNow = false;
-function tick(dt) {
+function tick(real) { // real = seconds since the last tick, a lot more than one if the laptop was asleep
+  const dt = Math.max(0, Math.min(2, real)); // sleep never counts as studying
   rollDay();
   if (S.mode === 'focus') {
     idleNow = !S.reading && powerMonitor.getSystemIdleTime() >= IDLE_LIMIT;
@@ -178,7 +179,7 @@ function tick(dt) {
     }
     if (S.work >= nx.at) { S.work = nx.at; if (nx.rule) startBreak(nx.rule, nx.left); }
   } else {
-    S.left -= dt;
+    S.left -= Math.max(0, real); // a break goes on while the laptop is asleep
     if (S.left <= 0) endBreak(false);
   }
   dirty = true;
@@ -468,7 +469,7 @@ if (primary) {
     watchFs();
     let last = Date.now();
     setInterval(() => {
-      const now = Date.now(); const dt = Math.min(2, (now - last) / 1000); last = now;
+      const now = Date.now(); const dt = (now - last) / 1000; last = now;
       const was = S.mode + S.reading + rev;
       tick(dt); pushState();
       if (was !== S.mode + S.reading + rev) buildTray();
