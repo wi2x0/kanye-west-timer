@@ -1,7 +1,7 @@
 {
   "name": "kanye-west-timer",
   "productName": "Kanye West Timer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Pixel desktop study timer buddy",
   "main": "app/main.js",
   "scripts": { "start": "electron ." },
