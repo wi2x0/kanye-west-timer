@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Quick note</title>
+<style>
+@font-face{font-family:Pix;src:url(fonts/PixelifySans.ttf)}
+@font-face{font-family:Silk;src:url(fonts/Silkscreen.ttf)}
+@font-face{font-family:Plex;src:url(fonts/PlexArabic.ttf)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;background:#f6ecc4;color:#1b1b1b;border:3px solid #1b1b1b;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px 6px;-webkit-app-region:drag}
+.top b{font:700 18px/1 Pix,monospace}
+.top span{font:10px Silk,Plex,monospace;color:#7a5b12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+textarea{flex:1;margin:0 10px;resize:none;border:2px solid #1b1b1b;border-radius:4px;background:#fffaf0;color:#1b1b1b;font:16px/1.45 Plex,sans-serif;padding:8px 10px;outline:none}
+textarea:focus{border-color:#2f7f8c}
+.bot{display:flex;align-items:center;gap:8px;padding:8px 10px 10px;font:9px Silk,monospace;color:#5b5340}
+.bot span{flex:1}
+button{font:11px Silk,monospace;border:2px solid #1b1b1b;border-radius:5px;padding:6px 12px;cursor:pointer;background:#e8dcae;color:#1b1b1b}
+#ok{background:#2f7f8c;color:#fff}
+</style></head>
+<body>
+<div class="top"><b>Quick note</b><span id="sub"></span></div>
+<textarea id="t" dir="auto" maxlength="2000" autofocus></textarea>
+<div class="bot"><span>ENTER = SAVE · SHIFT+ENTER = NEW LINE</span><button id="no">CANCEL</button><button id="ok">SAVE</button></div>
+<script>
+{
+const t=document.getElementById('t');
+api.get().then(s=>{document.getElementById('sub').textContent=(s.subject||'').toUpperCase()});
+const close=()=>api.send('close-note');
+const save=()=>{if(t.value.trim())api.send('act',{type:'note-add',t:t.value});close()};
+addEventListener('keydown',e=>{if(e.key==='Escape')close();else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target===t){e.preventDefault();save()}});
+document.getElementById('ok').onclick=save;document.getElementById('no').onclick=close;
+t.focus();
+}
+</script>
+</body></html>
