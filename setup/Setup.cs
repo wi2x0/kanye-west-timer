@@ -41,6 +41,8 @@ static class Core {
     foreach (var p in Process.GetProcessesByName(Name)) try { return Path.GetDirectoryName(p.MainModule.FileName); } catch { } finally { p.Dispose(); }
     return null;
   }
+  // after an update from inside the app: he closes by himself, this only waits for it
+  public static void WaitUntilClosed(string dir, Func<bool> stop) { for (int i = 0; i < 150 && Running(dir) && !stop(); i++) Thread.Sleep(200); }
   static bool Running(string dir) {
     foreach (var p in Process.GetProcessesByName(Name)) try { if (Same(Path.GetDirectoryName(p.MainModule.FileName), dir)) return true; } catch { } finally { p.Dispose(); }
     return false;
@@ -140,8 +142,14 @@ static class Core {
         var f = Path.Combine(dir, r.Substring(6).Replace('/', '\\')); Directory.CreateDirectory(Path.GetDirectoryName(f));
         ready.Add(f); using (var i = a.GetManifestResourceStream(r)) using (var o = File.Create(f + ".new")) i.CopyTo(o);
       }
-      foreach (var f in ready) File.Copy(f + ".new", f, true); // only when every one of them was written
-    } finally { foreach (var f in ready) try { File.Delete(f + ".new"); } catch { } }
+      foreach (var f in ready) if (File.Exists(f)) File.Copy(f, f + ".old", true);
+      try { foreach (var f in ready) Replace(f + ".new", f); } // only when every one of them was written
+      catch { foreach (var f in ready) try { if (File.Exists(f + ".old")) File.Copy(f + ".old", f, true); } catch { } throw; } // never half of each version
+    } finally { foreach (var f in ready) foreach (var x in new[] { ".new", ".old" }) try { File.Delete(f + x); } catch { } }
+  }
+
+  static void Replace(string from, string to) { // a virus scanner or OneDrive can hold a file for a moment
+    for (int i = 0; ; i++) try { File.Copy(from, to, true); return; } catch (IOException) { if (i == 20) throw; Thread.Sleep(150); }
   }
 
   public static void Shortcut(string dir) {
@@ -163,10 +171,11 @@ static class Core {
 class Window : Form {
   static readonly Color Dark = Color.FromArgb(16, 21, 24), Cream = Color.FromArgb(246, 236, 196), Ink = Color.FromArgb(17, 17, 17), Teal = Color.FromArgb(58, 134, 145), Mute = Color.FromArgb(159, 176, 185);
   readonly Label path = new Label(), status = new Label(); readonly Button go = new Button(), change = new Button(); readonly CheckBox link = new CheckBox(); readonly Panel bar = new Panel(), fill = new Panel();
-  string dir; bool busy, done; volatile bool cancel;
+  string dir; bool busy, done; readonly bool auto; volatile bool cancel;
 
-  public Window(string d) {
-    dir = d; Text = "Kanye West Timer Setup"; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+  // auto: started by the UPDATE button in the app, so it does everything by itself and opens him again
+  public Window(string d, bool a) {
+    dir = d; auto = a; Text = "Kanye West Timer Setup"; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(460, 372); BackColor = Dark; ForeColor = Color.White; Font = new Font("Segoe UI", 10);
     FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
     var card = new Panel { Bounds = new Rectangle(20, 20, 420, 116), BackColor = Cream }; Controls.Add(card);
@@ -183,6 +192,10 @@ class Window : Form {
     Look(go, "", Teal, Color.White); go.Font = new Font("Segoe UI", 12, FontStyle.Bold); go.Bounds = new Rectangle(20, 310, 420, 44); go.Click += (s, e) => { if (done) { try { Core.Open(dir); } catch { } Close(); } else Start(); }; Controls.Add(go); AcceptButton = go;
     FormClosing += (s, e) => { if (busy) { cancel = true; e.Cancel = true; status.Text = "Stopping..."; } };
     Refresh2();
+#if TESTHIDE
+    Opacity = 0; ShowInTaskbar = false;
+#endif
+    if (auto) { link.Checked = link.Visible = false; Shown += (s, e) => Start(); FormClosed += (s, e) => { if (!done && Core.Has(dir)) try { Core.Open(dir); } catch { } }; }
   }
   static void Look(Button b, string t, Color back, Color fore) { b.Text = t; b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }
   void Refresh2() {
@@ -197,11 +210,12 @@ class Window : Form {
   void Start() {
     busy = true; cancel = false; go.Enabled = change.Enabled = link.Enabled = false; bar.Visible = true; fill.Width = 0; status.ForeColor = Color.White; bool wantLink = link.Checked;
     new Thread(() => {
-      Exception err = null; try { Core.Install(dir, Show2, () => cancel); if (wantLink) try { Core.Shortcut(dir); } catch { } } catch (Exception e) { err = e; }
+      Exception err = null; try { if (auto) { Show2("Waiting for him to close...", 0); Core.WaitUntilClosed(dir, () => cancel); } Core.Install(dir, Show2, () => cancel); if (wantLink) try { Core.Shortcut(dir); } catch { } } catch (Exception e) { err = e; }
       BeginInvoke((Action)(() => {
         busy = false; go.Enabled = true;
         if (cancel && err != null) { cancel = false; Close(); return; }
         if (err != null) { change.Enabled = link.Enabled = true; bar.Visible = false; status.ForeColor = Color.FromArgb(255, 160, 140); status.Text = Core.Explain(err); return; }
+        if (auto) { done = true; try { Core.Open(dir); } catch { } Close(); return; }
         done = true; fill.Width = bar.Width; status.Text = "Done. Version " + Info.Version + " is ready."; go.Text = "OPEN HIM";
       }));
     }) { IsBackground = true }.Start();
@@ -210,16 +224,17 @@ class Window : Form {
 
 static class Program {
   // KanyeWestTimerSetup.exe            the window
+  // KanyeWestTimerSetup.exe /update /dir "folder"   from the UPDATE button in the app
   // KanyeWestTimerSetup.exe /quiet [/dir "folder"] [/log "file"]   no window, no shortcut; exit code 0 = installed
   [STAThread] static int Main(string[] a) {
-    string dir = null, log = null; bool quiet = false;
-    for (int i = 0; i < a.Length; i++) { if (a[i] == "/quiet") quiet = true; else if (a[i] == "/dir" && i + 1 < a.Length) dir = a[++i]; else if (a[i] == "/log" && i + 1 < a.Length) log = a[++i]; }
+    string dir = null, log = null; bool quiet = false, auto = false;
+    for (int i = 0; i < a.Length; i++) { if (a[i] == "/quiet") quiet = true; else if (a[i] == "/update") auto = true; else if (a[i] == "/dir" && i + 1 < a.Length) dir = a[++i]; else if (a[i] == "/log" && i + 1 < a.Length) log = a[++i]; }
     dir = dir == null ? Core.Find() : Core.Resolve(dir);
     if (quiet) {
       string r = "OK " + dir; int code = 0;
       try { Core.Install(dir, (t, p) => { }, () => false); } catch (Exception e) { r = "FAILED " + Core.Explain(e); code = 1; }
       if (log != null) File.WriteAllText(log, r); return code;
     }
-    Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new Window(dir)); return 0;
+    Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new Window(dir, auto)); return 0;
   }
 }

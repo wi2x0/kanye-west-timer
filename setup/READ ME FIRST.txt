@@ -12,8 +12,9 @@ HOW TO USE
 - To close him: click him, then SETUP > QUIT.
 
 NEW VERSIONS
-Download the newest KanyeWestTimerSetup.exe, quit him, and run it. It finds this
-folder and updates it. Your study time and settings stay.
+He tells you when there is one. Open the panel and press UPDATE. He closes for a few
+seconds and comes back. Your study time and settings stay.
+You can also do it by hand: quit him, then run the newest KanyeWestTimerSetup.exe.
 https://github.com/wi2x0/kanye-west-timer/releases/latest
 
 Your study time is saved in the "data" folder next to the app.
