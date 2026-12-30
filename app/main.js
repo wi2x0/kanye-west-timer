@@ -45,7 +45,7 @@ const dayBefore = (s) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getD
 
 let S = {
   date: today(), work: 0, mode: 'focus', left: 0, rule: null,
-  paused: false, sound: true, rapFit: 'dhood',
+  paused: false, sound: true, rapFit: 'dropout',
   rules: JSON.parse(JSON.stringify(DEFAULT_RULES)), preset: 'Ye ladder',
   streak: 0, lastStreakDate: null, history: {}, pos: null,
   // added in v2
@@ -76,6 +76,7 @@ S.mode = 'focus'; S.rule = null; S.left = 0; // never resume mid-break after a r
 S.reading = false; S.snooze = null;
 S.bestStreak = Math.max(S.bestStreak, S.streak);
 delete S.walking; // walking was removed
+for (const r of S.rules) if (!Object.hasOwn(OUT, r.o)) r.o = 'dropout'; // an outfit that no longer exists
 
 let rev = 0; // goes up when a list changes, so the panel knows when to redraw
 function rollDay() {
@@ -138,6 +139,41 @@ function toggleBreak() {
   const u = upcoming(); if (u.rule) startBreak(u.rule, u.left, true);
 }
 
+// ---------- taking minutes off (a call came and the clock kept running): only ever backwards ----------
+let undo = null;      // what was taken off in the last minute, so a wrong press can be put back
+let offerUntil = 0;   // just back after an auto-pause: his window offers to take the uncounted-for minutes off
+const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+function timeBack(min) {
+  const cut = Math.min(S.work, Math.min(1440, +min) * 60);
+  offerUntil = 0;
+  if (!(cut >= 1)) { if (+min > 0) send('say', 'NOTHING TO TAKE OFF'); return; }
+  const u = undo && Date.now() < undo.until && undo.date === S.date ? undo
+    : { date: S.date, from: S.work, cut: 0, log: {}, streak: S.streak, last: S.lastStreakDate, goal: S.goalHit, snooze: S.snooze };
+  S.work -= cut; u.cut += cut; u.until = Date.now() + 60 * 1000; undo = u;
+  // the subjects: first the one he is studying, then the biggest, so together they never pass the day's total
+  const log = S.subLog[S.date] || {};
+  const take = (n, s) => { const c = Math.min(log[n] || 0, s); if (c > 0) { log[n] -= c; u.log[n] = (u.log[n] || 0) + c; } };
+  if (S.subject) take(S.subject, cut);
+  for (const n of Object.keys(log).sort((a, b) => log[b] - log[a])) take(n, sum(log) - S.work);
+  // things those minutes had earned
+  if (S.lastStreakDate === S.date && S.work < 1800) { S.streak = Math.max(0, S.streak - 1); S.lastStreakDate = S.streak ? dayBefore(S.date) : null; }
+  if (S.goalHit === S.date && S.work < S.goal * 60) S.goalHit = null;
+  if (S.snooze && S.work < S.snooze.at - SNOOZE) S.snooze = null; // that break comes back by itself
+  if (S.mode === 'break') asked = true; // a break he is on keeps going, and he may end it early
+  dirty = true; send('say', Math.round(cut / 60) ? Math.round(cut / 60) + ' MIN TAKEN OFF' : 'BACK TO ZERO');
+}
+function timeUndo() {
+  const u = undo; undo = null;
+  if (!u || Date.now() > u.until || u.date !== S.date) return;
+  S.work += u.cut;
+  if (S.mode === 'focus') S.work = Math.min(S.work, nextAt(u.from) - 0.01); // never jumps over a break that was still to come
+  const log = S.subLog[S.date] = S.subLog[S.date] || {};
+  for (const [n, s] of Object.entries(u.log)) log[n] = (log[n] || 0) + s;
+  S.streak = u.streak; S.lastStreakDate = u.last; S.goalHit = u.goal;
+  if (u.snooze && !S.snooze && S.mode === 'focus' && u.snooze.at > S.work) S.snooze = u.snooze;
+  dirty = true; send('say', 'PUT BACK');
+}
+
 // ---------- unlocks & mood ----------
 const totalWork = () => Object.values(S.history).reduce((a, b) => a + (b || 0), 0) + S.work;
 function checkUnlocks() {
@@ -146,7 +182,7 @@ function checkUnlocks() {
     if (!o.u || S.unlocked.includes(k)) continue;
     if ((o.u.t === 'hours' ? hours : S.bestStreak) < o.u.n) continue;
     S.unlocked.push(k); rev++; dirty = true;
-    notify('New outfit unlocked: ' + o.name, 'Pick it in the panel: STYLE, or the OUTFIT column in SETUP.');
+    notify('New outfit unlocked: ' + o.name, 'Pick it in the panel: STYLE, under Wardrobe.');
     send('party', 'NEW OUTFIT!');
   }
 }
@@ -163,7 +199,9 @@ function tick(real) { // real = seconds since the last tick, a lot more than one
   const dt = Math.max(0, Math.min(2, real)); // sleep never counts as studying
   rollDay();
   if (S.mode === 'focus') {
-    idleNow = !S.reading && powerMonitor.getSystemIdleTime() >= IDLE_LIMIT;
+    const away = !S.reading && powerMonitor.getSystemIdleTime() >= IDLE_LIMIT;
+    if (idleNow && !away && !S.paused && !S.reading) offerUntil = Date.now() + 60 * 1000; // back again: those minutes were counted before the auto-pause
+    idleNow = away;
     if (S.paused || idleNow) return;
     const nx = upcoming();
     S.work += dt;
@@ -213,12 +251,14 @@ let loginOn = false;
 function snapshot() {
   const u = upcoming();
   return {
-    v: 3, date: S.date, work: S.work, mode: S.mode, left: S.left, rule: S.rule, paused: S.paused, idle: idleNow,
+    v: 4, date: S.date, work: S.work, mode: S.mode, left: S.left, rule: S.rule, paused: S.paused, idle: idleNow,
     reading: S.reading, sound: S.sound, rapFit: S.rapFit, rules: S.rules, preset: S.preset,
     streak: (S.lastStreakDate === S.date || S.lastStreakDate === dayBefore(S.date)) ? S.streak : 0,
     next: u.at, nextRule: u.rule, snoozed: u.snoozed, snoozeLen: SNOOZE,
     subject: S.subject, subjects: S.subjects, exams: S.exams, goal: S.goal, goalHit: S.goalHit === S.date,
-    lines: S.lines, onlyMine: S.onlyMine, mood: mood(), scale, offScenes: S.offScenes
+    lines: S.lines, onlyMine: S.onlyMine, mood: mood(), scale, offScenes: S.offScenes,
+    offer: S.mode === 'focus' && Date.now() < offerUntil ? Math.min(Math.round(IDLE_LIMIT / 60), Math.floor(S.work / 60)) : 0,
+    undo: undo && undo.date === S.date && Date.now() < undo.until ? undo.cut : 0
   };
 }
 function details() { // only the panel needs these
@@ -388,7 +428,9 @@ const ACTS = {
   reading: toggleReading,
   sound: () => { S.sound = !S.sound; },
   rules: (a) => { S.rules = a.rules; S.preset = a.preset; },
-  'reset-today': () => { S.work = 0; S.mode = 'focus'; S.rule = null; S.snooze = null; S.goalHit = null; delete S.subLog[S.date]; },
+  'time-back': (a) => timeBack(a.m),
+  'time-undo': timeUndo,
+  'reset-today': () => { undo = null; S.work = 0; S.mode = 'focus'; S.rule = null; S.snooze = null; S.goalHit = null; delete S.subLog[S.date]; },
   login: (a) => { app.setLoginItemSettings({ openAtLogin: !!a.on }); loginOn = app.getLoginItemSettings().openAtLogin; },
   quit: () => app.quit(),
   // subjects
@@ -423,6 +465,7 @@ const ACTS = {
   'only-mine': () => { S.onlyMine = !S.onlyMine && S.lines.length > 0; },
   size: (a) => { S.sizes[String(hisDisplay().id)] = Math.max(0.5, Math.min(2, +a.s || 1)); fitSize(); },
   dance: () => send('party', 'LETS GO!'),
+  'try-fit': (a) => { if (Object.hasOwn(OUT, a.o)) send('fit', a.o); }, // he shows a picked outfit for a few seconds
   'scenes-off': (a) => { if (Array.isArray(a.list)) S.offScenes = a.list.filter(k => typeof k === 'string').slice(0, 100); },
   'scene-play': (a) => { if (userHidden) toggleHidden(); send('scene', String(a.k)); },
   // setup
@@ -444,6 +487,7 @@ function buildTray() {
     { label: 'Reading mode', type: 'checkbox', checked: S.reading, click: run(toggleReading) },
     { label: 'Subject', enabled: S.subjects.length > 0, submenu: S.subjects.map(s => ({ label: s.n, type: 'checkbox', checked: s.n === S.subject, click: run(() => ACTS.subject(s)) })) },
     { label: 'Quick note', click: openNote },
+    { label: 'Take minutes off', submenu: [5, 10, 15, 30, 60].map(m => ({ label: m + ' min', click: run(() => timeBack(m)) })) },
     { type: 'separator' },
     { label: userHidden ? 'Show him' : 'Hide him', click: run(toggleHidden) },
     { label: 'Bring him here', click: run(() => { const c = screen.getCursorScreenPoint(); place(c.x - W() / 2, c.y - H() / 2); S.pos = { ...pos }; userHidden = false; applyVisible(); fitSize(); }) },

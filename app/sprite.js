@@ -1,126 +1,132 @@
-// Pixel sprite: outfits, body parts and drawing. Shared by widget and panel.
-const P={o:'#0d0b0a',sk:'#7a4a2c',skS:'#603820',hr:'#141010',bd:'#24160f',mo:'#3a0f0a',eye:'#f1ede4',pu:'#140c08',ch:'#f2c230',mic:'#2d2d2d',micH:'#a7adb3'};
+// Pixel sprite: outfits, body and drawing. Shared by widget and panel; main.js reads the unlock rules.
+// His own coordinates: x = 0 is just right of his middle (he is symmetric around x -0.5), y = 0 the top of his hair,
+// y 46 the floor. A rect is [x, y, w, h, color, noOutline]. To mirror x of a thing w wide: -w - x.
+const P={o:'#14100e',sk:'#80502f',skS:'#623a22',hr:'#1a1310',bd:'#2b1b13',lip:'#96564a',mo:'#3a0f0a',eye:'#f6f1e8',pu:'#160d09',ch:'#f2c13c',chS:'#b9861c'};
+
+// ---- clothing details used by several outfits (t = painter for the upper body) ----
+const inside=t=>(x,y,w,h,c)=>t(x,y,w,h,c,1); // a detail on the clothes: no outline of its own
+const vneck=(t,deep,fill,lapel,lw)=>{const d=inside(t);for(let i=0;i<deep;i++){const w=Math.max(1,Math.round(4*(1-i/deep)));d(-w,15+i,w*2,1,fill);if(lapel){d(-w-lw,15+i,lw,1,lapel);d(w,15+i,lw,1,lapel)}}};
+const chain=(t,low,pend)=>{const d=inside(t);[[-4,15],[-4,16],[-3,17],[-3,18],[-2,19],[2,15+4],[3,15],[3,16],[2,17],[2,18],[1,19]].forEach(([x,y])=>{if(y<=low)d(x,y,1,1,P.ch)});if(low>19)for(let y=20;y<=low;y++){d(-2+Math.min(1,y-20),y,1,1,P.ch);d(1-Math.min(1,y-20),y,1,1,P.ch)}if(pend)d(-1,low+1,2,2,P.ch)};
+const speck=(t,list,c)=>list.forEach(([x,y,w,h])=>t(x,y,w||1,h||1,c,1));
+const zip=(t,c)=>t(-1,16,1,14,c,1);
+
+// ---- outfits: every one is a real look, drawn from photos. y = year, what = what he wore ----
+// top/topS = colour and shade, sl = sleeve (default top), short = sleeve ends after n steps, cuff, hand (gloves), pants/pantsS, shoe, sole
+// back/body/legs/head = extra drawing. u = how to unlock: t 'streak' (days in a row) or 'hours' (total studied), n = how many.
 const OUT={
-  dropout:{name:'College Dropout rugby',era:'2004 · maroon & yellow stripes, white collar',top:'#7a1f2b',topS:'#5e1520',alt:'#f2c32e',sleeve:'#7a1f2b',trim:'#f4f2ec',pants:'#4d6f9e',shoe:'#f2f0ea',sole:'#b9b6ad',x:['polo']},
-  dhood:{name:'College Dropout hoodie',era:'2004 · orange & blue striped hoodie',top:'#ff6a1f',topS:'#d9531a',alt:'#2f4f9e',sleeve:'#ff6a1f',hoodc:'#2f4f9e',pants:'#2b2f3a',shoe:'#f2f0ea',sole:'#b9b6ad',x:['hood']},
-  yeezy:{name:'Grey suit',era:'2008 · grey suit, white shirt, skinny tie',top:'#5d636b',topS:'#464b52',sleeve:'#5d636b',pants:'#4a4f56',shoe:'#141414',sole:'#2a2a2a',x:['suit']},
-  tux:{name:'Cream tuxedo',era:'2010 · cream jacket, black shawl lapels, bow tie',top:'#eadfc8',topS:'#cfc2a6',sleeve:'#eadfc8',pants:'#16161c',shoe:'#111',sole:'#2a2a2a',x:['tux']},
-  grad:{name:'Graduation',era:'2007 · shutter shades, varsity jacket',top:'#5a2a88',topS:'#3f1c62',sleeve:'#f0e6cc',pants:'#4d6f9e',shoe:'#f2f0ea',sole:'#c23a3a',x:['shutter','varsity']},
-  donda:{name:'Donda all-black',era:'2021 · black puffer, silver grill',top:'#232326',topS:'#141416',sleeve:'#232326',pants:'#151515',shoe:'#151515',sole:'#3a3a3a',x:['puffer','grill','chunky']},
-  // earned outfits. u = how to unlock: t 'streak' (days in a row) or 'hours' (total studied), n = how many
-  bomber:{name:'Olive bomber',era:'Olive jacket, tan boots',top:'#5f7038',topS:'#445227',sleeve:'#5f7038',pants:'#262a33',shoe:'#c8803a',sole:'#f0e6cc',x:['zip'],u:{t:'streak',n:3}},
-  gold:{name:'Gold tracksuit',era:'Gold tracksuit, chain',top:'#e3a92b',topS:'#b98516',sleeve:'#e3a92b',pants:'#e3a92b',shoe:'#f2f0ea',sole:'#c23a3a',x:['zip','chain'],u:{t:'streak',n:7}},
-  king:{name:'King robe',era:'Crimson robe, fur trim, crown',top:'#9c2142',topS:'#6b142c',sleeve:'#9c2142',pants:'#f0e6cc',shoe:'#6b142c',sole:'#e3a92b',x:['robe','crown'],u:{t:'streak',n:30}},
-  denim:{name:'Double denim',era:'Light denim jacket, dark jeans',top:'#6b9bd1',topS:'#4a76a8',sleeve:'#6b9bd1',pants:'#35557f',shoe:'#b5713a',sole:'#7a4a24',x:['denim'],u:{t:'hours',n:10}},
-  winter:{name:'Winter parka',era:'Teal parka, red scarf, beanie',top:'#2f7f86',topS:'#215c61',sleeve:'#2f7f86',pants:'#39404d',shoe:'#8a5a34',sole:'#f0e6cc',x:['scarf','beanie','chunky'],u:{t:'hours',n:25}},
-  gown:{name:'Cap and gown',era:'Blue graduation gown, gold tassel',top:'#2f49a8',topS:'#20337a',sleeve:'#2f49a8',pants:'#23262e',shoe:'#141414',sole:'#2a2a2a',x:['gown','cap'],u:{t:'hours',n:50}}
+  dropout:{name:'Pink polo',y:'2004',what:'Pink polo with the collar up, brown designer backpack, light jeans',top:'#ee74a8',topS:'#d4558c',short:6,pants:'#8fb2d9',pantsS:'#7396c0',shoe:'#f7f5ef',sole:'#c9c5ba',
+    back(t){t(-10,17,20,12,'#6d4527')},
+    body(t){t(-7,13,4,4,'#f593bd');t(3,13,4,4,'#f593bd');const d=inside(t);d(-1,16,2,5,'#d4558c');d(-1,18,1,1,'#fff');[-7,5].forEach(x=>{d(x,17,2,12,'#6d4527');d(x,19,1,1,'#d9ac5c');d(x+1,22,1,1,'#d9ac5c');d(x,25,1,1,'#d9ac5c')});chain(t,19,1)}},
+  dhood:{name:'Striped rugby shirt',y:'2004',what:'Orange and blue rugby shirt, white collar, green shirt under it, chain',top:'#f26f2d',topS:'#f26f2d',band:['#f26f2d','#2d4c9e'],cuff:'#f4f2ec',pants:'#4d6a99',pantsS:'#3d5680',shoe:'#f7f5ef',sole:'#c9c5ba',
+    body(t){const d=inside(t);[19,25].forEach(y=>d(-8,y,16,3,'#2d4c9e'));d(-8,28,16,2,'#8ccf69');t(-6,14,4,3,'#f4f2ec');t(2,14,4,3,'#f4f2ec');d(-1,16,2,4,'#f4f2ec');chain(t,20,1)}},
+  grammy:{name:'Lavender tuxedo',y:'2006',what:'Grammys: lavender tux, white satin lapels, white gloves and shoes',top:'#bba4cc',topS:'#a48bb8',cuff:'#fbfafd',hand:'#fbfafd',pants:'#bba4cc',pantsS:'#a48bb8',shoe:'#fbfafd',sole:'#cfc8d6',
+    body(t){vneck(t,10,'#ffffff','#fbfafd',3);const d=inside(t);for(let i=0;i<5;i++)d(-1-(i<2?1:0),15+i,i<2?4:2,1,P.sk);d(-5,16,1,8,'#dcd2e4');d(4,16,1,8,'#dcd2e4');d(-1,26,1,1,'#7d6492');d(4,21,2,1,'#fff')}},
+  grad:{name:'LED jacket',y:'2008',what:'Grammys with Daft Punk: black jacket with LED lines, white shutter shades',top:'#292b36',topS:'#1f2029',pants:'#22232b',pantsS:'#191a20',shoe:'#363843',sole:'#7fd0ff',shades:1,
+    body(t){const d=inside(t);t(-5,14,3,3,'#363843');t(2,14,3,3,'#363843');d(-1,17,1,13,'#15161c');[18,20,22,24,26].forEach((y,i)=>{d(-7+(i>>1),y,5,1,'#d6f0ff');d(2,y,5-(i>>1),1,'#d6f0ff');d(-7+(i>>1),y,1,1,'#5fb4ff');d(6-(i>>1),y,1,1,'#5fb4ff')})},
+    head(h){h(-7,6,14,4,'#ffffff');const d=inside(h);d(-6,7,5,1,'#23242c');d(1,7,5,1,'#23242c');d(-6,9,5,1,'#23242c');d(1,9,5,1,'#23242c');d(-1,9,2,1,P.sk)}},
+  pastelle:{name:'Blue varsity jacket',y:'2008',what:'American Music Awards: two-blue varsity jacket, red shoulders, camo cap',top:'#2b3bb8',topS:'#2433a0',cuff:'#1a2263',pants:'#363a4a',pantsS:'#2a2d3b',shoe:'#a7abb3',sole:'#eef0f2',
+    body(t){const d=inside(t);d(-8,22,16,6,'#3f86ea');d(-8,28,16,2,'#1a2263');t(-5,14,10,2,'#1a2263');d(-8,16,2,6,'#ea3a31');d(6,16,2,6,'#ea3a31');zip(t,'#1a2263');d(2,18,4,1,'#f7c92f');d(2,20,3,1,'#f7c92f');d(-6,24,1,3,'#ea3a31');d(5,24,1,3,'#ea3a31')},
+    head(h){h(-6,-1,12,3,'#7c7a4c');h(-7,1,14,3,'#7c7a4c');h(-8,4,14,1,'#5d5b38');const d=inside(h);[[-5,-1,3],[1,0,3],[-6,2,2],[-1,2,3],[4,2,2]].forEach(([x,y,w])=>d(x,y,w,1,'#45432a'));[[-2,0,2],[3,1,2],[-4,3,3]].forEach(([x,y,w])=>d(x,y,w,1,'#b1aa77'))}},
+  yeezy:{name:'Grey suit and heart pin',y:'2008',what:'808s era: grey check suit, white shirt, red heart pin, thick glasses',top:'#9296a0',topS:'#7e828c',pants:'#9296a0',pantsS:'#7e828c',shoe:'#e6e7ea',sole:'#b9bbc2',
+    body(t){speck(t,[[-7,18],[-5,22],[-7,25],[-3,27],[5,19],[3,25],[6,23],[5,28],[-6,28]],'#b3b7bf');vneck(t,8,'#ffffff','#868a95',2);const d=inside(t);d(-1,16,1,7,'#d9dbe0');d(4,18,1,1,'#f0243f');d(6,18,1,1,'#f0243f');d(4,19,3,1,'#f0243f');d(5,20,1,1,'#f0243f');d(-1,25,1,1,'#4c4f57')},
+    head(h){const d=inside(h);[-6,1].forEach(x=>{d(x,6,5,1,'#15161a');d(x,9,5,1,'#15161a');d(x,6,1,4,'#15161a');d(x+4,6,1,4,'#15161a')});d(-1,7,2,1,'#15161a')}},
+  gold:{name:'Red suit, gold chains',y:'2010',what:'VMAs, first "Runaway" show: red suit, black top, gold chains, red shoes',top:'#ee3b34',topS:'#cf2b28',pants:'#ee3b34',pantsS:'#cf2b28',shoe:'#ee3b34',sole:'#a51d1d',u:{t:'streak',n:7},
+    body(t){const d=inside(t);d(-3,15,6,15,'#1c1b20');vneck(t,3,P.sk);d(-5,15,2,8,'#d3302b');d(3,15,2,8,'#d3302b');d(-4,23,1,7,'#d3302b');d(3,23,1,7,'#d3302b');chain(t,22,1);chain(t,18)}},
+  tux:{name:'Cream dinner jacket',y:'2010',what:'"Runaway" film: cream jacket, black shawl collar, black bow tie',top:'#eee1ca',topS:'#d8c9ad',pants:'#23232b',pantsS:'#19191f',shoe:'#1c1c22',sole:'#3b3b44',
+    body(t){vneck(t,10,'#ffffff','#1c1c22',2);const d=inside(t);d(-3,15,2,2,'#1c1c22');d(1,15,2,2,'#1c1c22');d(-1,15,2,1,'#33333d');d(-1,19,1,1,'#1c1c22');d(-1,22,1,1,'#1c1c22');d(-1,26,1,1,'#6d6350');d(4,20,2,1,'#ffffff')}},
+  celine:{name:'Silk scarf blouse',y:'2011',what:'Coachella: printed silk blouse, open neck, gold chains, blue bracelets',top:'#fbf6e9',topS:'#ebe3cf',cuff:'#2f86e8',pants:'#9fb9d8',pantsS:'#86a1c3',shoe:'#f2ede0',sole:'#c8bfa9',
+    body(t){const d=inside(t);d(-7,17,3,8,'#d98a80');d(4,17,3,8,'#d98a80');[[-7,18],[-5,20],[-7,22],[-5,24],[4,18],[6,20],[4,22],[6,24]].forEach(([x,y])=>d(x,y,1,1,'#fbe9df'));d(-4,17,1,10,'#29479f');d(3,17,1,10,'#29479f');d(-7,25,4,2,'#2f9a59');d(3,25,4,2,'#2f9a59');d(-8,28,16,1,'#29479f');vneck(t,8,P.sk);chain(t,21,1);chain(t,18)}},
+  king:{name:'Leather kilt',y:'2011',what:'Watch the Throne tour: black tee with white stars, gold chains, leather kilt',top:'#26262d',topS:'#1d1d23',short:7,band:null,pants:'#2b2b33',pantsS:'#1d1d23',shoe:'#26262d',sole:'#f0433a',u:{t:'streak',n:30},
+    body(t){const d=inside(t);[[-7,17],[-6,20],[5,20],[6,17],[-7,23],[6,23],[-5,26],[4,26]].forEach(([x,y])=>{d(x,y,1,1,'#ffffff')});chain(t,23,1);chain(t,19)},
+    legs(g){g(-8,29,16,9,'#42424e');const d=inside(g);[-6,-3,0,3,6].forEach(x=>d(x,30,1,8,'#25252c'));d(-8,29,16,1,'#5d5d6b')}},
+  bomber:{name:'Green bomber',y:'2013',what:'Green bomber with orange lining, black tee, ripped light jeans, tan boots',top:'#587560',topS:'#46604e',cuff:'#3b5242',pants:'#aecbe6',pantsS:'#93b3d1',shoe:'#d9ab6c',sole:'#a9773a',tall:1,u:{t:'streak',n:3},
+    body(t){const d=inside(t);d(-3,15,6,15,'#1f1f25');d(-4,15,1,15,'#f07f33');d(3,15,1,15,'#f07f33');vneck(t,2,P.sk);d(-8,28,4,2,'#3b5242');d(4,28,4,2,'#3b5242');d(-7,24,2,1,'#3b5242');d(5,24,2,1,'#3b5242')},
+    legs(g){const d=inside(g);d(-6,34,4,2,P.sk);d(-6,33,4,1,'#e9f3fb');d(2,36,4,1,P.sk);d(2,35,4,1,'#e9f3fb');d(-6,38,3,1,'#e9f3fb')}},
+  denim:{name:'Painted denim',y:'2015',what:'Glastonbury: paint-splattered denim jacket and jeans, torn vest, beige high-tops',top:'#6f93ba',topS:'#5b7da3',pants:'#7f9fc2',pantsS:'#6787ab',shoe:'#dcc7a2',sole:'#f4ecdb',tall:1,u:{t:'hours',n:10},arm:[[3,'#f4efe2'],[4,'#f4efe2'],[8,'#e6d9a8'],[9,'#f4efe2']],
+    body(t){const d=inside(t);d(-3,15,6,14,'#d9d2c4');speck(t,[[-2,20,2],[0,23,2],[-2,26,3]],P.sk);vneck(t,4,P.sk);d(-4,15,1,14,'#4b6b90');d(3,15,1,14,'#4b6b90');speck(t,[[-8,17,3,2],[-6,21,2,1],[-8,24,2,3],[-5,27,1,2],[4,16,3,1],[5,19,3,2],[4,23,2,2],[6,27,2,2]],'#f4efe2');speck(t,[[-6,18,1,1],[-7,22,2,1],[6,22,2,1],[4,26,2,1]],'#e6d9a8')},
+    legs(g){speck(g,[[-7,32,2,2],[-4,35,2,2],[-6,39,3,1],[2,33,3,1],[4,36,2,2],[1,39,2,2]],'#f4efe2');speck(g,[[-5,33,1,1],[-7,37,2,1],[3,38,2,1],[5,31,1,2]],'#e6d9a8')}},
+  gown:{name:'Doctor gown',y:'2015',what:'His honorary doctorate in Chicago: black gown, velvet panels, white hood, cap',top:'#2a2a33',topS:'#22222a',pants:'#2a2a33',pantsS:'#1c1c22',shoe:'#1c1c22',sole:'#3b3b44',u:{t:'hours',n:50},arm:[[5,'#121217'],[6,'#121217'],[9,'#121217'],[10,'#121217']],wide:1,
+    body(t){const d=inside(t);d(-4,16,3,14,'#121217');d(1,16,3,14,'#121217');t(-7,14,5,3,'#ffffff');t(2,14,5,3,'#ffffff');for(let i=0;i<7;i++){d(-7+i,16+i,3,1,'#ffffff');d(4-i,16+i,3,1,'#ffffff')}},
+    legs(g){g(-9,29,18,11,'#2a2a33');const d=inside(g);d(-4,29,3,11,'#121217');d(1,29,3,11,'#121217');d(-1,29,2,11,'#1c1c22')},
+    head(h){h(-6,0,12,3,'#2a2a33');h(-9,-1,18,2,'#3a3a45');const d=inside(h);d(-1,-1,2,1,'#f2c13c');d(7,1,1,4,'#f2c13c');h(6,5,3,3,'#f2c13c')}},
+  pablo:{name:'Red Pablo long sleeve',y:'2016',what:'Madison Square Garden album launch: red long sleeve, small orange print, black cap',top:'#bf2c33',topS:'#a32129',pants:'#33343d',pantsS:'#26272e',shoe:'#e8dfca',sole:'#bfb296',
+    body(t){const d=inside(t);d(-4,15,8,1,'#a32129');d(2,18,4,1,'#ff9860');d(3,20,2,1,'#ff9860');d(2,22,4,1,'#ff9860')},
+    head(h){h(-6,-1,12,3,'#26272e');h(-7,1,14,3,'#26272e');h(-7,4,14,1,'#3d3e48')}},
+  mint:{name:'Mint suit and slides',y:'2018',what:'2 Chainz wedding: mint designer suit, no shirt, gold necklaces, slides with socks',top:'#c4dccb',topS:'#aac6b3',pants:'#c4dccb',pantsS:'#aac6b3',shoe:'#a7bfe0',sole:'#8d867b',slide:'#a39b8f',
+    body(t){vneck(t,11,P.sk,'#d6eadc',2);chain(t,18);const d=inside(t);d(-3,18,1,1,P.ch);d(2,18,1,1,P.ch);d(-2,20,4,1,P.ch);speck(t,[[-7,20],[-6,24],[6,21],[5,26],[-4,28]],'#aac6b3');d(-1,27,1,1,'#7f9a88')}},
+  sunday:{name:'Sunday Service purple',y:'2019',what:'Coachella Easter service: big purple tee, pink-purple trousers, lavender hair',top:'#a78dcd',topS:'#9279ba',short:9,pants:'#d29bc8',pantsS:'#b981b0',shoe:'#d6c6ad',sole:'#a99a82',hair:'#c3a9ea',wide:1,
+    body(t){const d=inside(t);d(-4,15,8,1,'#8168a9');d(-9,28,18,1,'#9279ba')}},
+  winter:{name:'All red round jacket',y:'2021',what:'First Donda listening party: shiny red round jacket, red trousers, orange shoes',top:'#e8262d',topS:'#c41a22',puff:1,pants:'#cf2229',pantsS:'#b0181f',shoe:'#ff7a2f',sole:'#c9501a',tall:1,u:{t:'hours',n:25},arm:[[3,'#ff6d68'],[7,'#c41a22'],[10,'#ff6d68']],
+    body(t){t(-6,13,12,3,'#e8262d');const d=inside(t);d(-1,14,1,16,'#a5141b');[[-8,18,4],[-7,23,5],[2,19,4],[3,25,4]].forEach(([x,y,w])=>d(x,y,w,1,'#ff6d68'));[[-9,21,6],[1,22,7],[-8,27,6],[1,28,7]].forEach(([x,y,w])=>d(x,y,w,1,'#c41a22'))}},
+  donda:{name:'Black spiked jacket',y:'2021',what:'Second Donda listening party: black spiked jacket, black vest, cargos, big boots',top:'#2c2c34',topS:'#24242b',pants:'#2f2f37',pantsS:'#222229',shoe:'#26262d',sole:'#50505b',tall:1,big:1,puff:1,arm:[[2,'#9ea3ad'],[5,'#9ea3ad'],[8,'#9ea3ad'],[11,'#9ea3ad']],
+    body(t){const d=inside(t);d(-4,15,8,15,'#17171c');d(-2,18,4,1,'#f2f2f4');d(-5,15,1,15,'#3f3f4a');d(4,15,1,15,'#3f3f4a');[17,20,23,26].forEach((y,i)=>{[-9+(i%2),-7+(i%2),6-(i%2),8-(i%2)].forEach(x=>d(x,y,1,1,'#b9bec8'))})},
+    legs(g){const d=inside(g);d(-7,35,3,4,'#26262d');d(4,35,3,4,'#26262d');d(-7,35,3,1,'#454550');d(4,35,3,1,'#454550')}}
 };
-const OX=3,GW=30,GH=38;
+
+// ---- his body, as a list of layers from back to front ----
+const GW=36,GH=55,OX=18,OY=7; // canvas of just him, in cells
+// pose: bob (upper body down), nod/hx (head), dx (all of him), sit, lh/rh (hand, top left corner of a 4 x 4 box, in scene coordinates: dx is not added), ll/rl ([sideways, up] of a foot), mouth, face, phones, hat, mark
 function parts(f,o){
-  o=o||OUT.dropout;const has=k=>o.x.includes(k);
-  const R=[],b=f.bob,dx=f.dx||0,a=(x,y,w,h,c,no)=>{if(f.sit&&y+h>34)h=34-y;if(h>0)R.push([x+dx,y,w,h,c,no])}; // sitting: long robes stop at the knees
-  const hop=f.legs===3?-3:0,lx=f.legs===1?8:9,rx=f.legs===2?16:15,ly=f.legs===1?-1:hop,ry=f.legs===2?-1:hop,sh=has('chunky')?3:2; // legs 3 = both feet in the air
-  if(!f.sit){a(lx,26+ly,4,7,o.pants);a(rx,26+ry,4,7,o.pants);
-  a(lx-1,35+ly-sh,6,sh,o.shoe);a(lx-1,35+ly,6,1,o.sole,1);a(rx-1,35+ry-sh,6,sh,o.shoe);a(rx-1,35+ry,6,1,o.sole,1)}
-  const sl=o.sleeve,fa=f.arm,lh=f.lh||0,rh=f.rh||0; // lh/rh: hand moves down a pixel (typing, writing)
-  const stripe=(x,y,w,h)=>{if(!o.alt)return;for(let yy=y;yy<y+h;yy++)if(Math.floor((yy-b-14)/2)%2!==0)a(x,yy,w,1,o.alt,1)};
-  const sv=(x,y,w,h)=>{a(x,y,w,h,sl);stripe(x,y,w,h)};
-  if(fa==='up'){sv(4,7+b,3,9);a(4,5+b,3,2,P.sk)}
-  else if(fa==='out'){sv(0,15+b,7,3);a(-2,15+b,2,3,P.sk)}
-  else if(fa==='diag'){sv(4,13+b,3,4);sv(2,10+b,3,4);a(1,8+b,3,2,P.sk)}
-  else if(fa==='hip'){sv(3,15+b,3,4);sv(3,19+b,3,2);a(6,20+b,2,2,P.sk)}
-  else if(fa==='point'){sv(3,12+b,3,4);sv(1,9+b,3,4);sv(-1,6+b,3,4);a(-2,4+b,3,2,P.sk)}
-  else if(fa==='desk'){sv(4,15+b,3,6);sv(5,20+b+lh,5,2);a(9,20+b+lh,3,2,P.sk)}
-  else if(fa==='hold'){sv(3,15+b,3,4);a(3,19+b,3,2,P.sk)}
-  else if(fa==='half'){sv(4,15+b,3,4);sv(1,18+b+lh,4,3);a(-1,18+b+lh,2,3,P.sk)}
-  else{sv(4,15+b,3,8);a(4,23+b,3,2,P.sk)}
-  // torso
-  if(has('puffer')){a(6,14+b,16,12,o.top);[17,20,23].forEach(y=>a(6,y+b,16,1,'#3d3d42',1));a(10,13+b,8,2,o.top)}
-  else{a(7,14+b,14,12,o.top);stripe(7,14+b,14,12);if(!o.alt)a(18,14+b,3,12,o.topS,1);a(7,25+b,14,1,o.topS,1)}
-  if(has('polo')){a(9,12+b,3,3,o.trim);a(16,12+b,3,3,o.trim);a(13,14+b,2,4,o.topS,1);a(13,15+b,1,1,'#fff',1);a(13,17+b,1,1,'#fff',1)}
-  if(has('straps')){a(9,14+b,2,11,'#6b4a2b',1);a(17,14+b,2,11,'#6b4a2b',1);a(9,19+b,2,1,'#c9a24a',1);a(17,19+b,2,1,'#c9a24a',1)}
-  if(has('hood')){a(9,13+b,10,2,o.hoodc||o.topS);if(o.hoodc){a(12,15+b,1,3,'#f4f2ec',1);a(15,15+b,1,3,'#f4f2ec',1)}}
-  if(has('tux')){a(12,14+b,4,8,'#f8f8f6',1);a(11,14+b,1,8,'#151515',1);a(16,14+b,1,8,'#151515',1);a(10,15+b,1,6,'#151515',1);a(17,15+b,1,6,'#151515',1);a(12,14+b,1,2,'#111',1);a(15,14+b,1,2,'#111',1);a(13,14+b,2,1,'#111',1);a(14,22+b,1,1,'#3a3a3a',1)}
-  if(has('suit')){a(12,14+b,4,6,'#f4f4f2',1);a(13,14+b,2,6,'#151515',1);a(11,14+b,1,7,o.topS,1);a(16,14+b,1,7,o.topS,1);a(10,15+b,1,4,o.topS,1);a(17,15+b,1,4,o.topS,1);a(14,22+b,1,1,'#222',1);a(18,17+b,2,1,'#f4f4f2',1)}
-  if(has('pocket')){a(10,21+b,8,3,o.topS,1)}
-  if(has('zip')){a(12,14+b,4,3,'#111',1);a(11,14+b,1,5,o.topS,1);a(16,14+b,1,5,o.topS,1);a(14,17+b,1,8,'#9a9a9a',1)}
-  if(has('varsity')){a(10,14+b,8,1,'#f0e6cc',1);a(7,24+b,14,1,'#f0e6cc',1);a(9,17+b,3,4,'#f0e6cc',1);a(10,18+b,1,2,o.top,1)}
-  if(has('chain')){[[11,15],[12,16],[13,17],[14,17],[15,16],[16,15]].forEach(([x,y])=>a(x,y+b,1,1,P.ch,1));a(13,18+b,2,2,P.ch,1)}
-  if(has('puffer')){a(12,15+b,4,1,'#c9ccd0',1)}
-  if(has('denim')){a(12,14+b,4,12,'#f4f4f2',1);a(11,14+b,1,12,o.topS,1);a(16,14+b,1,12,o.topS,1);a(8,17+b,2,2,o.topS,1);a(18,17+b,2,2,o.topS,1);a(10,20+b,1,1,'#e8c46a',1);a(10,23+b,1,1,'#e8c46a',1)}
-  if(has('gown')){a(6,24+b,16,7,o.top);a(6,30+b,16,1,o.topS,1);a(13,16+b,2,15,o.topS,1);a(11,14+b,1,8,'#f2c230',1);a(16,14+b,1,8,'#f2c230',1);a(12,14+b,4,2,'#f4f4f2',1)}
-  if(has('robe')){a(5,24+b,4,8,o.top);a(19,24+b,4,8,o.top);a(9,14+b,3,18,'#f4f1ea',1);a(16,14+b,3,18,'#f4f1ea',1);[17,21,25,29].forEach(y=>{a(10,y+b,1,1,'#222',1);a(17,y+1+b,1,1,'#222',1)});a(12,14+b,4,12,'#e3a92b',1);a(5,31+b,4,1,'#f4f1ea',1);a(19,31+b,4,1,'#f4f1ea',1)}
-  if(has('scarf')){a(9,13+b,10,3,'#d9413a');a(16,16+b,3,6,'#d9413a');a(9,14+b,10,1,'#f0e6cc',1);a(16,20+b,3,1,'#f0e6cc',1);a(14,17+b,1,8,o.topS,1)}
-  // head
-  a(12,12+b,4,2,P.skS);a(7,7+b,1,3,P.sk);a(20,7+b,1,3,P.sk);a(8,3+b,12,10,P.sk);
-  a(8,2+b,12,2,P.hr);a(8,4+b,1,2,P.hr,1);a(19,4+b,1,2,P.hr,1);a(18,4+b,1,1,P.hr,1);a(9,4+b,1,1,P.hr,1);
-  a(18,5+b,1,7,P.skS,1);
-  if(has('shutter')){a(8,6+b,12,3,'#f7f7f7');a(8,7+b,12,1,'#202020',1);a(13,6+b,2,3,'#202020',1)}
-  else if(f.face==='sleepy'){a(9,6+b,3,1,P.hr,1);a(16,6+b,3,1,P.hr,1);a(10,8+b,2,1,P.pu,1);a(16,8+b,2,1,P.pu,1)}
-  else if(f.face==='annoyed'){a(9,6+b,2,1,P.hr,1);a(11,7+b,2,1,P.hr,1);a(17,6+b,2,1,P.hr,1);a(15,7+b,2,1,P.hr,1);a(10,7+b,1,1,P.hr,1);a(17,7+b,1,1,P.hr,1);a(10,8+b,2,1,P.eye,1);a(16,8+b,2,1,P.eye,1);a(11,8+b,1,1,P.pu,1);a(16,8+b,1,1,P.pu,1)}
-  else{
-    a(9,6+b,2,1,P.hr,1);a(11,7+b,2,1,P.hr,1);a(17,6+b,2,1,P.hr,1);a(15,7+b,2,1,P.hr,1);
-    a(10,8+b,1,1,P.eye,1);a(11,8+b,1,1,P.pu,1);a(16,8+b,1,1,P.pu,1);a(17,8+b,1,1,P.eye,1);
+  o=o||OUT.dropout;const dx=f.dx||0,sit=f.sit?7:0,b=(f.bob||0)+sit,L=[];
+  const layer=(oy,ox)=>{const l=[];L.push(l);return(x,y,w,h,c,no)=>{if(w>0&&h>0)l.push([x+dx+(ox||0),y+oy,w,h,c,no])}};
+  if(o.back)o.back(layer(b));
+  const feet=(g,x,up)=>{const y=43-up-(o.tall?3:0),w=o.big?9:8;g(x-(o.big&&x<0?1:0),y,w,45-up-y,o.shoe);g(x-(o.big&&x<0?1:0),45-up-(o.big?1:0),w,o.big?2:1,o.sole,1);if(o.slide)g(x+1,43-up,6,1,o.slide,1)};
+  if(!sit){
+    const g=layer(0),ll=f.ll||[0,0],rl=f.rl||[0,0],top=Math.min(33,29+b);
+    [[-7,-9,ll,-2],[1,1,rl,1]].forEach(([x,s,[off,up],shade])=>{const knee=36-Math.round(up/2);g(x+Math.round(off/2),top,6,knee-top+1,o.pants);g(x+off,knee,6,Math.max(1,43-up-knee),o.pants);g(shade+off,knee,1,Math.max(1,43-up-knee),o.pantsS,1);g(shade+Math.round(off/2),top,1,knee-top,o.pantsS,1);feet(g,s+off,up)});
+    g(-7,top,14,3,o.pants);
+    if(o.legs)o.legs((x,y,w,h,c,no)=>g(x,y+(y<32?b:0),w,h,c,no));
   }
-  a(13,9+b,2,1,P.skS,1);
-  a(8,9+b,1,4,P.bd,1);a(19,9+b,1,4,P.bd,1);a(9,11+b,1,2,P.bd,1);a(18,11+b,1,2,P.bd,1);a(10,12+b,8,1,P.bd,1);a(11,10+b,6,1,P.bd,1);
-  if(f.mouth){a(12,11+b,4,2,P.mo,1);if(has('grill'))a(12,11+b,4,1,'#d8dde0',1)}else a(12,11+b,4,1,'#2a1410',1);
-  // hats sit on top of the hair
-  if(has('beanie')){a(8,1+b,12,3,'#d9413a');a(8,4+b,12,1,'#f0e6cc',1);a(13,0+b,2,1,'#f0e6cc')}
-  if(has('cap')){a(9,2+b,10,2,'#20337a');a(6,1+b,16,1,'#2f49a8');a(21,2+b,1,4,'#f2c230',1);a(20,6+b,2,1,'#f2c230',1)}
-  if(has('crown')){a(9,2+b,10,2,'#f2c230');[9,13,18].forEach(x=>a(x,0+b,1,2,'#f2c230'));a(11,3+b,1,1,'#d9413a',1);a(14,3+b,1,1,'#3aa0ff',1);a(17,3+b,1,1,'#d9413a',1)}
+  // upper body
+  const t=layer(b),wide=o.puff?2:o.wide?1:0;
+  t(-7,15,14,1,o.top);t(-8-wide,16,16+2*wide,14,o.top);t(5+wide,17,3,13,o.topS,1);
+  t(-3,13,6,3,P.skS);
+  if(o.body)o.body(t);
+  if(sit){const g=layer(0);[[-9,-9],[1,1]].forEach(([x,s])=>{g(x,35,8,6,o.pants);g(x+(x<0?1:1),40,6,3,o.pantsS);feet(g,s,0)})}
+  // head
+  const h=layer(b+(f.nod||0),f.hx||0),d=inside(h),hr=o.hair||P.hr;
+  h(-5,0,10,1,hr);h(-6,1,12,1,hr);h(-7,2,14,4,hr);h(-8,7,1,3,P.skS);h(7,7,1,3,P.skS);
+  h(-7,5,14,7,P.sk);h(-6,12,12,2,P.sk);d(-7,4,14,1,hr);d(-7,5,1,2,hr);d(6,5,1,2,hr);d(6,7,1,5,P.skS);d(5,12,1,2,P.skS);
+  if(f.face==='annoyed'){d(-6,5,2,1,P.hr);d(-4,6,2,1,P.hr);d(4,5,2,1,P.hr);d(2,6,2,1,P.hr);[-5,2].forEach(x=>{d(x,7,3,2,P.eye);d(x<0?-4:2,7,2,2,P.pu)})}
+  else{d(-6,6,4,1,P.hr);d(2,6,4,1,P.hr);
+    if(f.face==='sleepy')[-5,2].forEach(x=>d(x,8,3,1,P.pu));
+    else[-5,2].forEach(x=>{d(x,7,3,2,P.eye);d(x+1,7,1,2,P.pu);d(x,7,1,1,P.skS);d(x+2,7,1,1,P.skS)})}
+  d(-1,8,2,2,P.skS);d(-2,10,4,1,P.skS);
+  d(-7,8,1,4,P.bd);d(6,8,1,4,P.bd);d(-6,11,2,2,P.bd);d(4,11,2,2,P.bd);d(-4,11,8,1,P.bd);d(-6,13,12,1,P.bd);d(-1,13,2,1,P.bd);
+  if(f.mouth){d(-3,12,6,1,P.mo);d(-2,13,4,1,P.mo);if(f.mouth>1)d(-2,12,4,1,'#fff')}else d(-2,12,4,1,P.lip);
+  if(o.head)o.head(h);
+  if(f.phones){h(-7,-1,14,2,'#2f3340');h(-10,6,3,5,'#ff5a3d');h(7,6,3,5,'#ff5a3d')}
+  if(f.hat){h(-6,-1,12,3,'#ffffff');h(-8,-4,16,4,'#ffffff');d(-6,1,12,1,'#d7dce2');d(-3,-4,1,3,'#d7dce2');d(2,-4,1,3,'#d7dce2')}
+  // arms: shoulder and hand are given, the elbow is worked out
+  for(const s of[-1,1]){
+    const a=layer(0),n=o.puff||o.wide?4:3,sx=s<0?-7-n-(wide?1:0):6+(wide?1:0),sy=17+b,g=s<0?f.lh:f.rh;let[hx,hy]=g?[g[0]-dx+(s<0?0:4-n),g[1]]:[s<0?-8-n-wide:7+wide,30+(f.bob||0)*.5+sit*.6];
+    let vx=hx-sx,vy=hy-sy,D=Math.hypot(vx,vy)||1;if(D>13.2){hx=sx+vx*13.2/D;hy=sy+vy*13.2/D;vx=hx-sx;vy=hy-sy;D=13.2}
+    const l=Math.min(6.7,Math.hypot(D/2,4)),p=Math.sqrt(Math.max(0,l*l-D*D/4));let nx=-vy/D,ny=vx/D;if(s*nx+.7*ny<0){nx=-nx;ny=-ny}
+    const ex=sx+vx/2+nx*p,ey=sy+vy/2+ny*p,seen=new Set(),N=14;
+    for(let i=0;i<=N;i++){const u=i/N*2,[x,y]=u<=1?[sx+(ex-sx)*u,sy+(ey-sy)*u]:[ex+(hx-ex)*(u-1),ey+(hy-ey)*(u-1)],X=Math.round(x),Y=Math.round(y),bare=o.short&&i>o.short;
+      const extra=(o.arm||[]).find(z=>z[0]===i),c=bare?P.sk:i>=N-2&&o.cuff?o.cuff:extra?extra[1]:o.band?o.band[Math.floor(i/3)%2]:o.sl||o.top;
+      a(X,Y,n,n,c)}
+    a(Math.round(hx),Math.round(hy)+1,n,3,o.hand||P.sk);
+  }
   // mood marks beside his head
-  const m=(x,y,w,h,c)=>R.push([x,y,w,h,c]); // not moved by dx, so they never leave the canvas
-  if(f.mark==='z'){m(22,3,4,1,'#cfe6ff');m(24,4,1,1,'#cfe6ff');m(23,5,1,1,'#cfe6ff');m(22,6,4,1,'#cfe6ff')}
-  if(f.mark==='z2'){m(23,0,3,1,'#cfe6ff');m(24,1,1,1,'#cfe6ff');m(23,2,3,1,'#cfe6ff')}
-  if(f.mark==='mad'){m(23,0,2,4,'#ff4b3a');m(23,5,2,2,'#ff4b3a')}
-  if(f.mark==='spark'){m(23,2,1,3,'#ffd84a');m(22,3,3,1,'#ffd84a')}
-  if(f.mark==='spark2'){m(2,3,1,3,'#ffd84a');m(1,4,3,1,'#ffd84a')}
-  if(f.hat){a(8,0+b,12,4,'#f7f7f4');a(8,3+b,12,1,'#d5d9dd',1);a(12,0+b,1,2,'#d5d9dd',1);a(16,0+b,1,2,'#d5d9dd',1)}
-  if(f.phones){a(8,1+b,12,1,'#2b2f3a');a(5,6+b,3,5,'#ff4b3a');a(20,6+b,3,5,'#ff4b3a')}
-  if(f.sit){R.push([7+dx,30,6,3,o.pants],[15+dx,30,6,3,o.pants],[8+dx,32,4,2,o.pants,1],[16+dx,32,4,2,o.pants,1],[7+dx,33,6,2,o.shoe],[15+dx,33,6,2,o.shoe],[7+dx,35,6,1,o.sole,1],[15+dx,35,6,1,o.sole,1])}
-  // ra = pose of his other arm in scenes and the newer dances; without it he holds the mic or the break's prop
-  const p=f.prop,ra=f.ra;
-  if(ra==='desk'){sv(21,15+b,3,6);sv(18,20+b+rh,5,2);a(16,20+b+rh,3,2,P.sk)}
-  else if(ra==='hold'){sv(22,15+b,3,4);a(22,19+b,3,2,P.sk)}
-  else if(ra==='half'){sv(21,15+b,3,4);sv(23,18+b+rh,4,3);a(27,18+b+rh,2,3,P.sk)}
-  else if(ra==='out'){sv(21,15+b,7,3);a(28,15+b,2,3,P.sk)}
-  else if(ra==='up'){sv(21,7+b,3,9);a(21,5+b,3,2,P.sk)}
-  else if(ra==='hip'){sv(22,15+b,3,4);sv(22,19+b,3,2);a(20,20+b,2,2,P.sk)}
-  else if(ra==='ear'){sv(22,14+b,3,5);sv(23,10+b,3,5);a(21,8+b,3,3,P.sk)}
-  else if(ra==='chin'){sv(21,15+b,3,4);sv(19,13+b,4,3);a(16,12+b,3,2,P.sk)}
-  else if(ra){sv(21,15+b,3,8);a(21,23+b,3,2,P.sk)}
-  else if(!p||p==='mic'){sv(21,15+b,3,4);sv(21,11+b,3,5);a(20,9+b,3,2,P.sk);a(17,9+b,3,3,P.micH);a(20,10+b,1,1,P.mic,1);a(17,10+b,1,1,'#7d838a',1)}
-  else if(p==='water'){sv(21,15+b,3,4);sv(21,10+b,3,6);a(20,8+b,3,3,P.sk);a(15,6+b,5,3,'#86d0f5');a(15,7+b,5,1,'#cdeffc',1);a(14,6+b,1,3,'#2b6cb0')}
-  else if(p==='coffee'){sv(21,15+b,3,5);a(19,19+b,4,2,P.sk);a(18,14+b,4,5,'#f4f1ea');a(18,16+b,4,2,'#9b6a3c',1);a(17,13+b,6,1,'#f4f1ea');if(f.steam){a(19,10+b,1,2,'#ffffffaa',1);a(21,9+b,1,2,'#ffffffaa',1)}else{a(20,10+b,1,2,'#ffffffaa',1)}}
-  else if(p==='reels'){sv(21,15+b,3,5);a(19,18+b,4,2,P.sk);a(18,12+b,4,7,'#1c1c1c');a(19,13+b,2,5,f.steam?'#ff4fa3':'#ff9fd0',1)}
-  else if(p==='meal'){sv(21,15+b,3,5);a(19,20+b,4,2,P.sk);a(16,15+b,7,2,'#d9913b');a(16,17+b,7,1,'#5fae3a');a(16,18+b,7,1,'#5a2d16');a(16,19+b,7,1,'#d9913b');a(17,15+b,1,1,'#f6e3b5',1);a(20,15+b,1,1,'#f6e3b5',1)}
-  else if(p==='book'){sv(21,15+b,3,4);a(20,19+b,3,2,P.sk);a(8,18+b,12,1,'#3a7bd5');a(8,19+b,12,5,'#3a7bd5');a(9,18+b,5,5,'#fbf6e6',1);a(14,18+b,5,5,'#efe6cc',1);a(10,19+b,3,1,'#b9ae92',1);a(10,21+b,3,1,'#b9ae92',1);a(15,19+b,3,1,'#b9ae92',1);if(!f.steam)a(15,21+b,3,1,'#b9ae92',1)}
-  return R;
+  if(f.mark){const m=layer(sit),W='#cfe6ff',Y='#ffd84a',R='#ff4b3a';
+    if(f.mark==='z'){m(11,2,4,1,W);m(13,3,1,1,W);m(12,4,1,1,W);m(11,5,4,1,W)}
+    if(f.mark==='z2'){m(13,-1,3,1,W);m(14,0,1,1,W);m(13,1,3,1,W)}
+    if(f.mark==='mad'){m(11,0,2,4,R);m(11,6,2,2,R)}
+    if(f.mark==='spark'){m(12,1,1,3,Y);m(11,2,3,1,Y)}
+    if(f.mark==='spark2'){m(-14,3,1,3,Y);m(-15,4,3,1,Y)}}
+  return L;
 }
-function draw(cv,R,s,flip){
-  const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
-  if(flip)c.setTransform(-1,0,0,1,cv.width,0);
-  paint(c,R,s,OX);
+// ---- drawing: s = screen pixels per cell (whole or not, edges always land on whole pixels) ----
+// one layer: first the dark outlines, then the colours
+function paint(c,R,s,ox,oy){
+  const box=(x,y,w,h)=>{const X=Math.round((x+ox)*s),Y=Math.round((y+oy)*s);c.fillRect(X,Y,Math.round((x+w+ox)*s)-X,Math.round((y+h+oy)*s)-Y)};
+  c.fillStyle=P.o;for(const[x,y,w,h,,no]of R)if(!no)box(x-1,y-1,w+2,h+2);
+  for(const[x,y,w,h,col]of R){c.fillStyle=col;box(x,y,w,h)}
 }
-// one layer: first the dark outlines, then the colors
-function paint(c,R,s,ox){
-  c.fillStyle=P.o;R.forEach(([x,y,w,h,,no])=>{if(!no)c.fillRect((x+ox-1)*s,(y-1+1)*s,(w+2)*s,(h+2)*s)});
-  R.forEach(([x,y,w,h,col])=>{c.fillStyle=col;c.fillRect((x+ox)*s,(y+1)*s,w*s,h*s)});
-}
-// icons for panel rows: reuse prop rects, cropped
+// just him, on a canvas GW x GH cells big
+function draw(cv,f,o,s){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);for(const l of parts(f,o))paint(c,l,s,OX,OY)}
+// icons for the panel's break rows
 const ICON={water:[[3,1,4,1,'#2b6cb0'],[2,2,6,9,'#86d0f5'],[3,3,1,6,'#cdeffc',1]],coffee:[[1,2,8,1,'#f4f1ea'],[2,3,6,8,'#f4f1ea'],[2,6,6,3,'#9b6a3c',1],[4,0,1,1,'#bbb',1]],reels:[[2,0,6,11,'#1c1c1c'],[3,1,4,8,'#ff4fa3',1],[4,9,2,1,'#555',1]],meal:[[1,3,8,3,'#d9913b'],[1,6,8,1,'#5fae3a'],[1,7,8,2,'#5a2d16'],[1,9,8,2,'#d9913b'],[3,4,1,1,'#f6e3b5',1],[6,4,1,1,'#f6e3b5',1]],break:[[2,2,6,9,'#f4f1ea'],[2,5,6,2,'#3aa0ff',1]]};
 function icon(cv,k){cv.width=10*4;cv.height=12*4;const c=cv.getContext('2d'),s=4;const R=ICON[k]||ICON.break;c.fillStyle=P.o;R.forEach(([x,y,w,h,,no])=>{if(!no)c.fillRect(x*s,y*s,w*s,(h+1)*s)});R.forEach(([x,y,w,h,col])=>{c.fillStyle=col;c.fillRect((x)*s,(y)*s,w*s,h*s)})}
-// One dance per phase, picked by the break's kind (k), to match the outfit. t = how many frames each pose holds.
-const DANCES={
-  water:{t:1,f:[{bob:0,arm:'out',mouth:1,legs:0},{bob:1,arm:'diag',mouth:0,legs:1},{bob:0,arm:'up',mouth:1,legs:0},{bob:1,arm:'diag',mouth:0,legs:2},{bob:0,arm:'out',mouth:1,legs:0},{bob:1,arm:'down',mouth:0,legs:0}]}, // bounce
-  coffee:{t:2,f:[{bob:0,arm:'hip',mouth:1,legs:0,dx:-1},{bob:1,arm:'hip',mouth:0,legs:1,dx:0},{bob:0,arm:'hip',mouth:1,legs:0,dx:1},{bob:1,arm:'out',mouth:0,legs:2,dx:0}]}, // smooth two-step
-  reels:{t:1,f:[{bob:0,arm:'point',mouth:1,legs:0},{bob:1,arm:'hip',mouth:0,legs:1,dx:1},{bob:0,arm:'point',mouth:1,legs:0},{bob:1,arm:'hip',mouth:0,legs:2,dx:1},{bob:0,arm:'up',mouth:1,legs:1},{bob:0,arm:'up',mouth:0,legs:2},{bob:0,arm:'up',mouth:1,legs:1},{bob:1,arm:'diag',mouth:0,legs:0}]}, // disco point and shuffle
-  meal:{t:2,f:[{bob:0,arm:'down',mouth:0,legs:1},{bob:2,arm:'down',mouth:1,legs:0},{bob:0,arm:'down',mouth:0,legs:2},{bob:2,arm:'diag',mouth:1,legs:0}]}, // heavy stomp
-  robot:{t:4,f:[{bob:0,arm:'out',ra:'down',mouth:0,legs:0},{bob:0,arm:'half',ra:'half',mouth:0,legs:0},{bob:0,arm:'down',ra:'out',mouth:0,legs:0},{bob:1,arm:'hip',ra:'up',mouth:1,legs:0},{bob:0,arm:'up',ra:'hip',mouth:0,legs:0}]},
-  jump:{t:1,f:[{bob:2,arm:'hold',ra:'hold',mouth:0,legs:0},{bob:3,arm:'hold',ra:'hold',mouth:0,legs:0},{bob:0,arm:'up',ra:'up',mouth:1,legs:3},{bob:0,arm:'up',ra:'up',mouth:1,legs:3},{bob:0,arm:'out',ra:'out',mouth:1,legs:3},{bob:2,arm:'out',ra:'out',mouth:0,legs:0}]},
-  clap:{t:1,f:[{bob:0,arm:'desk',ra:'desk',mouth:1,legs:1},{bob:1,arm:'half',ra:'half',mouth:0,legs:0},{bob:0,arm:'half',ra:'half',mouth:0,legs:0},{bob:0,arm:'desk',ra:'desk',mouth:1,legs:2},{bob:1,arm:'half',ra:'half',mouth:0,legs:0},{bob:0,arm:'half',ra:'half',mouth:0,legs:0}]},
-  wave:{t:1,f:[{bob:0,arm:'up',ra:'half',mouth:0,legs:0},{bob:0,arm:'point',ra:'half',mouth:0,legs:0},{bob:1,arm:'out',ra:'out',mouth:1,legs:0},{bob:1,arm:'half',ra:'out',mouth:1,legs:0},{bob:0,arm:'half',ra:'up',mouth:0,legs:0},{bob:0,arm:'half',ra:'up',mouth:0,legs:0},{bob:1,arm:'out',ra:'out',mouth:1,legs:0},{bob:1,arm:'point',ra:'half',mouth:1,legs:0}]},
-  party:{t:1,f:[{bob:0,arm:'up',mouth:1,legs:1},{bob:1,arm:'point',mouth:1,legs:0,dx:1},{bob:0,arm:'up',mouth:1,legs:2},{bob:1,arm:'out',mouth:1,legs:0}]}
-};
-if(typeof module!=='undefined')module.exports={OUT}; // main.js reads the unlock rules from here
+if(typeof module!=='undefined')module.exports={OUT};

@@ -11,15 +11,15 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .info{display:flex;justify-content:center;gap:5px;max-width:212px;height:16px;font:10px/16px Silk,Plex,monospace;color:#ffe27a;text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111,1px 1px #111,-1px 1px #111;white-space:nowrap}
 .info b{font-weight:400;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .info i{font-style:normal;flex:none}
-#snz{font:10px/1 Silk,monospace;background:#f6ecc4;color:#111;border:2px solid #111;border-radius:3px;padding:4px 7px;margin-bottom:4px;cursor:pointer}
-#snz:hover{background:#fff}
+.pop{font:10px/1 Silk,monospace;background:#f6ecc4;color:#111;border:2px solid #111;border-radius:3px;padding:4px 7px;margin-bottom:4px;cursor:pointer}
+.pop:hover{background:#fff}
 [hidden]{display:none!important}
 .clock{text-align:center;font:700 26px/1 Pix,monospace;color:#fff;text-shadow:2px 0 #111,-2px 0 #111,0 2px #111,0 -2px #111,2px 2px #111;white-space:nowrap}
 .clock small{display:block;font:11px/1.6 Silk,monospace;margin-top:3px}
 .meter{height:6px;width:96px;margin:4px auto 6px;background:#111;border:2px solid #111;border-radius:2px}
 .meter span{display:block;height:100%;width:0;background:#3aa0ff}
 canvas{display:block;image-rendering:pixelated}
-.bub{position:absolute;right:2px;bottom:99px;max-width:150px;background:#fff;color:#111;font:10px/1.3 Silk,Plex,monospace;padding:5px 7px;border:2px solid #111;overflow-wrap:break-word;opacity:0;transition:opacity .2s;pointer-events:none}
+.bub{position:absolute;right:2px;bottom:93px;max-width:150px;background:#fff;color:#111;font:10px/1.3 Silk,Plex,monospace;padding:5px 7px;border:2px solid #111;overflow-wrap:break-word;opacity:0;transition:opacity .2s;pointer-events:none}
 .bub.on{opacity:1}
 .bit{position:absolute;top:-8px;width:6px;height:6px;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translate(var(--dx),245px) rotate(540deg)}}
@@ -27,7 +27,8 @@ canvas{display:block;image-rendering:pixelated}
 <body>
 <div class="stage" id="stage">
   <div class="ye" id="ye">
-    <button id="snz" hidden>+5 MIN</button>
+    <button class="pop" id="snz" hidden>+5 MIN</button>
+    <button class="pop" id="back" hidden title="You were away for a while. Take those minutes off the clock."></button>
     <div class="info" id="info" hidden><b id="ia"></b><i id="ib"></i></div>
     <div class="clock"><span id="ct">0:00:00</span><small id="cs">LOCK IN</small></div>
     <div class="meter"><span id="cm"></span></div>
@@ -40,9 +41,16 @@ canvas{display:block;image-rendering:pixelated}
 <script>
 {
 const $=id=>document.getElementById(id);
-const cv=$('sp'),ye=$('ye'),bub=$('bub'),stage=$('stage'),SC=3;
-cv.width=SCW*SC;cv.height=GH*SC;
+const cv=$('sp'),ye=$('ye'),bub=$('bub'),stage=$('stage'),CELL=2; // size of one pixel of his at size 1
+let cell=0;
+// draws him in whole screen pixels when that is close enough to the chosen size, so he stays sharp on every monitor
+function fitCanvas(){
+  const d=devicePixelRatio*(st?st.scale:1),want=CELL*d,whole=Math.max(1,Math.round(want)),c=Math.abs(whole-want)/want<.13?whole:want;
+  if(c!==cell){cell=c;cv.width=Math.round(SCW*c);cv.height=Math.round(GH*c)}
+  cv.style.width=cv.width/d+'px';cv.style.height=cv.height/d+'px';
+}
 let st=null,fr=0,bubT=null,partyEnd=0;
+fitCanvas();
 const LINES=['LOCK IN.','ONE MORE CHAPTER','NO DAYS OFF','FOCUS IS THE FLEX','STUDY. REPEAT.','PHONE DOWN.','YOU GOT THIS','GENIUS AT WORK','STAY ON IT','LEGENDS STUDY'];
 const MOOD_LINES={
   sleepy:['ONE LAST PAGE, THEN BED','YAWN...','SLEEP IS STUDYING TOO','MY EYES ARE CLOSING'],
@@ -88,10 +96,11 @@ function info(){ // small yellow line above the clock: reading mode, else the su
   const now=out[Math.floor(Date.now()/6000)%(out.length||1)];
   $('info').hidden=!now;if(now){$('ia').textContent=now[0];$('ib').textContent=now[1];$('ib').hidden=!now[1]}
   $('snz').hidden=!(st.mode==='break'&&st.rule.l*60-st.left<60); // offered in the first minute; later from the panel
+  $('back').hidden=!st.offer;if(st.offer)$('back').textContent='TAKE OFF '+st.offer+' MIN'; // just back after an auto-pause
 }
 function label(){
   if(!st)return;
-  stage.style.transform='scale('+st.scale+')';info();
+  stage.style.transform='scale('+st.scale+')';fitCanvas();info();
   if(st.mode==='break'){const r=st.rule;$('ct').textContent=ms(st.left);$('cs').textContent=r.n.toUpperCase();$('cm').style.width=(st.left/(r.l*60)*100)+'%';$('cm').style.background=r.c;return}
   $('ct').textContent=hms(st.work);
   const v=st.rules.filter(r=>r.e>0&&r.l>0);const minE=v.length?Math.min(...v.map(r=>r.e*60)):1;
@@ -102,7 +111,8 @@ function label(){
 // ---- what he is doing: dances and scenes (scenes.js) take turns ----
 const DANCE_MS=45e3,SCENE_MS=90e3,PROP_MS=12e3; // how long each one stays on
 let cur=null,curEnd=0,t0=0,forced=false,where='',danced=false;const bags={};
-const on=(k,when)=>SCENES[k].when===when&&!(st.offScenes||[]).includes(k);
+// while studying he also does the things of his breaks; the nap stays for breaks, because asleep means "you are away"
+const on=(k,when)=>(SCENES[k].when===when||when==='study'&&SCENES[k].when==='break'&&k!=='nap')&&!(st.offScenes||[]).includes(k);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function draw1(when){ // goes through all of them in a random order before repeating one
   const all=Object.keys(SCENES).filter(k=>on(k,when));if(!all.length)return null;
@@ -122,45 +132,49 @@ function choose(){
     }else{danced=true;begin(draw1('dance'),DANCE_MS)}
     return;
   }
-  if(now<curEnd&&(forced||!cur||on(cur,st.mode==='break'?'break':SCENES[cur].when)))return;
+  if(now<curEnd&&(forced||!cur||on(cur,st.mode==='break'?'break':SCENES[cur].when==='dance'?'dance':'study')))return;
   if(st.mode==='break'){begin(draw1('break'),SCENE_MS);return}
   danced=!danced;
   const a=draw1(danced?'dance':'study')||draw1(danced?'study':'dance');
   begin(a,a&&SCENES[a].when==='dance'?DANCE_MS:SCENE_MS);
 }
-const still=(x)=>({pose:Object.assign({bob:0,arm:'down',mouth:0,legs:0},x)});
+const still=x=>({pose:Object.assign({bob:fr%40<20?0:1},x)}); // just stands there, breathing
 function act1(){
-  if(Date.now()<partyEnd)return{pose:Object.assign({mark:fr%4<2?'spark':'spark2'},step(DANCES.party))};
-  if(!st)return{pose:DANCES.water.f[0]};
+  if(Date.now()<partyEnd)return{pose:Object.assign({mark:fr%6<3?'spark':'spark2'},DANCES.party(fr))};
+  if(!st)return{pose:{}};
   choose();
   const m=st.mood,t=fr-t0,brk=st.mode==='break',face=!brk&&m==='sleepy'?m:'';
   if(!forced){
-    if(brk&&!cur)return still({bob:fr%4<2?0:1,prop:st.rule.k,steam:fr%2});
+    if(brk&&!cur)return(HOLD[st.rule.k]||HOLD.coffee)(t);
     if(!brk){
       if(st.paused)return still({face:m});
       if(st.idle)return(st.offScenes||[]).includes('nap')?still({face:m}):SCENES.nap.do(fr);
-      if(st.reading)return still({bob:fr%16<8?0:1,prop:'book',steam:fr%32<16,face});
-      if(m==='annoyed')return still({arm:'hip',legs:fr%6<3?0:2,face:m,mark:fr%8<5?'mad':''}); // foot tapping
-      if(!cur)return still({bob:fr%4<2?0:1,face}); // everything is switched off
+      if(st.reading){const a=HOLD.book(fr);a.pose.face=face;return a}
+      if(m==='annoyed')return still({bob:0,lh:[-13,24],rh:[9,24],rl:[0,fr%8<4?0:1],face:m,mark:fr%12<8?'mad':''}); // foot tapping
+      if(!cur)return still({face}); // everything is switched off
     }
   }
   const s=SCENES[cur],a=s.do(t);
-  if(cur==='dance')a.pose=step(DANCES[!brk&&st.nextRule&&st.nextRule.k]||DANCES.water);
-  const mark=s.when!=='dance'||brk?'':m==='sleepy'?(fr%12<6?'z':'z2'):m==='hyped'?(fr%6<3?'spark':'spark2'):'';
-  return Object.assign(a,{pose:Object.assign({face,mark},a.pose)});
+  if(cur==='dance')a.pose=(DANCES[!brk&&st.nextRule&&st.nextRule.k]||DANCES.water)(t);
+  const mark=s.when!=='dance'||brk?'':m==='sleepy'?(fr%16<8?'z':'z2'):m==='hyped'?(fr%10<5?'spark':'spark2'):'';
+  return Object.assign(a,{pose:Object.assign({mark},a.pose,face?{face}:{})});
 }
-const step=d=>d.f[Math.floor(fr/d.t)%d.f.length];
-function frame(){fr++;drawScene(cv,act1(),OUT[fitKey()]||OUT.dhood,SC)}
+function frame(){
+  fr++;const a=act1();if(!a.pose.face&&fr%47<2)a.pose=Object.assign({},a.pose,{face:'sleepy'}); // blinks
+  drawScene(cv,a,OUT[fitKey()]||OUT.dropout,cell);
+}
 // One outfit per phase: from the start of the study stretch through the end of its break.
 // Studying 0-30 min -> wears the Water break outfit, keeps it during the Water break, then switches
 // to the next break's outfit when the next stretch starts.
+let trying=null,tryEnd=0; // an outfit picked in the panel: he shows it for a few seconds even if its turn comes later
 function fitKey(){
-  if(!st)return 'dhood';
+  if(trying&&Date.now()<tryEnd)return trying;
+  if(!st)return 'dropout';
   if(st.mode==='break')return st.rule.o||'dropout';
   if(st.nextRule&&st.nextRule.o)return st.nextRule.o;
-  return st.rapFit||'dhood';
+  return OUT[st.rapFit]?st.rapFit:'dropout';
 }
-(function loop(){frame();const m=st&&st.mode==='focus'&&Date.now()>partyEnd?st.mood:'';setTimeout(loop,m==='sleepy'?260:m==='hyped'?115:143)})();
+(function loop(){frame();const m=st&&st.mode==='focus'&&Date.now()>partyEnd?st.mood:'';setTimeout(loop,m==='sleepy'?170:m==='hyped'?85:100)})();
 // says something now and then while you study (not in reading mode)
 setInterval(()=>{if(st&&st.mode==='focus'&&!st.paused&&!st.idle&&!st.reading)say()},7*60*1000);
 api.get().then(s=>{st=s;label();frame();say('LOCK IN.')});
@@ -169,15 +183,17 @@ api.on('say',t=>say(t));
 api.on('sfx',k=>sfx(k));
 api.on('party',t=>party(t));
 api.on('scene',k=>{if(!st||!SCENES[k])return;choose();begin(k,30e3);forced=true;partyEnd=0;say(SCENES[k].say?pick(SCENES[k].say):null)}); // PLAY in the panel
+api.on('fit',k=>{if(OUT[k]){trying=k;tryEnd=Date.now()+8000;frame()}}); // an outfit was picked in the panel
 $('snz').addEventListener('click',()=>api.send('act',{type:'snooze'}));
+$('back').addEventListener('click',()=>{if(st&&st.offer)api.send('act',{type:'time-back',m:st.offer})});
 // click-through everywhere except on him, his things and the clock: the empty space around them lets clicks pass
 let solid=false;
-const texts=[$('snz'),$('info'),document.querySelector('.clock'),document.querySelector('.meter')];
+const texts=[$('snz'),$('back'),$('info'),document.querySelector('.clock'),document.querySelector('.meter')];
 const inside=(r,x,y)=>r.width>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
 function hit(x,y){
   if(texts.some(e=>inside(e.getBoundingClientRect(),x,y)))return true;
   const r=cv.getBoundingClientRect();if(!inside(r,x,y))return false;
-  const d=cv.getContext('2d').getImageData((x-r.left)/r.width*cv.width-6,(y-r.top)/r.height*cv.height-6,13,13).data;
+  const d=cv.getContext('2d').getImageData((x-r.left)/r.width*cv.width-5,(y-r.top)/r.height*cv.height-5,11,11).data;
   for(let i=3;i<d.length;i+=4)if(d[i]>120)return true;
   return false;
 }
@@ -185,7 +201,7 @@ addEventListener('mousemove',e=>{if(drag)return;const v=hit(e.clientX,e.clientY)
 addEventListener('mouseleave',()=>{if(solid&&!drag){solid=false;api.send('solid',false)}});
 let drag=null;
 // main follows the real cursor while dragging; here we only say start/stop and tell a click from a drag
-ye.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.id==='snz')return;drag={x:e.screenX,y:e.screenY,moved:false,t:Date.now()};ye.setPointerCapture(e.pointerId);ye.style.cursor='grabbing';api.send('drag-start')});
+ye.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.classList.contains('pop'))return;drag={x:e.screenX,y:e.screenY,moved:false,t:Date.now()};ye.setPointerCapture(e.pointerId);ye.style.cursor='grabbing';api.send('drag-start')});
 ye.addEventListener('pointermove',e=>{if(!drag)return;if(e.buttons===0){endDrag();return}if(!drag.moved&&Math.abs(e.screenX-drag.x)+Math.abs(e.screenY-drag.y)>4)drag.moved=true});
 function endDrag(){if(!drag)return;const clicked=!drag.moved&&Date.now()-drag.t<500;drag=null;ye.style.cursor='grab';api.send('drag-end');if(clicked){say();api.send('open-panel')}}
 ye.addEventListener('pointerup',endDrag);
