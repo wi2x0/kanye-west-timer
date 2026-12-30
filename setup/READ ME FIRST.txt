@@ -1,0 +1,21 @@
+KANYE WEST TIMER
+A study timer that stands on your screen. Windows only.
+Open "Kanye West Timer.exe" to start him.
+
+HOW TO USE
+- Drag him to move him. Click him to open the panel.
+- Study and the time counts. He tells you when a break starts.
+- It pauses by itself after 15 minutes without mouse or keyboard.
+- Got a call and forgot to pause? Panel > NOW > "Forgot to pause?" takes
+  those minutes off. It only goes back, never forward.
+- To choose his outfits, open STYLE: press a break, then press an outfit.
+- To close him: click him, then SETUP > QUIT.
+
+NEW VERSIONS
+Download the newest KanyeWestTimerSetup.exe, quit him, and run it. It finds this
+folder and updates it. Your study time and settings stay.
+https://github.com/wi2x0/kanye-west-timer/releases/latest
+
+Your study time is saved in the "data" folder next to the app.
+To remove the app: turn off START WITH LAPTOP in SETUP if you turned it on,
+quit, and delete the folder.
