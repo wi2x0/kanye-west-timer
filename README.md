@@ -8,13 +8,12 @@ A pixel study buddy for Windows. He stands on your screen, dances, records music
 
 ## Download
 
-1. Open **[Releases](https://github.com/wi2x0/kanye-west-timer/releases/latest)** and download the zip.
-2. Right-click the zip and choose **Extract All**. Do not run it from inside the zip.
-3. Open **Kanye West Timer.exe**. There is nothing to install.
+1. Open **[Releases](https://github.com/wi2x0/kanye-west-timer/releases/latest)** and download **KanyeWestTimerSetup.exe**.
+2. Open it and press **INSTALL**. It downloads the rest (about 120 MB) once.
 
-Windows may say "Windows protected your PC", because the app has no paid signature. If you are happy to run it, click **More info**, then **Run anyway**. All the code is here if you want to check it first.
+Windows may say "Windows protected your PC", because the app has no paid signature. If you are happy to run it, click **More info**, then **Run anyway**. All the code is here if you want to check it first, the setup too.
 
-**Updating?** Quit the old one, then copy its `data` folder into the new folder before you open it. That keeps your study time.
+**Already have an older version?** Quit him (SETUP > QUIT) and run the new setup. If it does not find him by itself, press **CHANGE** and choose his folder. Your study time and settings stay.
 
 ## What it does
 
@@ -45,6 +44,8 @@ Needs [Node.js](https://nodejs.org).
 npm install
 npm start
 ```
+
+The setup file is made from this code with `setup/build.ps1`. It needs nothing extra, only Windows.
 
 ## Credits
 
