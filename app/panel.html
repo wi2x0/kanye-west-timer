@@ -67,7 +67,7 @@ input,select{font:14px Plex,sans-serif;background:#1c252b;color:var(--ink);borde
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .card{background:#33454f;color:var(--ink);border:3px solid var(--edge);border-radius:8px;padding:6px 4px 8px;text-align:center;min-height:0;display:flex;flex-direction:column;align-items:center}
 .card:not(.lock):hover{border-color:#7fd4e0}
-.card.on{border-color:var(--cream);background:#47606d}
+.card.on{border-color:var(--cream);background:#47606d;color:var(--ink)}
 .card.lock{background:#1c262c;cursor:default}
 .card canvas{image-rendering:pixelated;display:block;margin:0 auto 4px;max-width:100%}
 .card.lock canvas{opacity:.55}
@@ -82,6 +82,7 @@ input,select{font:14px Plex,sans-serif;background:#1c252b;color:var(--ink);borde
 .slots em{font:9px Silk,Plex,monospace;font-style:normal;padding:2px 5px;border-radius:3px;color:#111;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fitinfo{font-size:13px;line-height:1.35;color:var(--mute);margin-top:7px;min-height:36px}.fitinfo b{color:var(--ink)}
 .fitb{padding:2px;background:#33454f;min-height:0;display:block;margin:0 auto}
+.who{margin-bottom:4px}.who .card{padding-bottom:10px}
 .card.lock b{color:var(--mute)}
 .card em{display:inline-block;font:8px Silk,Plex,monospace;font-style:normal;margin-top:5px;padding:2px 4px;border-radius:3px;color:#111}
 .card .need{font:8px/1.5 Silk,monospace;color:var(--mute);margin-top:4px}
@@ -123,6 +124,8 @@ td .x{min-height:32px;padding:4px 8px}
 .key{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px}
 .key kbd{font:10px Silk,monospace;background:var(--cream);color:#111;border-radius:4px;padding:4px 7px;width:112px;text-align:center;flex:none}
 .key em{font:9px Silk,monospace;color:#ff9a8f}
+.upd{display:flex;align-items:center;gap:10px;background:#ffd84a;color:#111;border:3px solid var(--line);box-shadow:5px 5px 0 #000;padding:8px 8px 8px 12px;margin-top:14px;font-size:14px;line-height:1.35}
+.upd span{flex:1}.upd button{flex:none;background:#111;border-color:#111;color:#fff}.upd button:hover{background:#2f7f8c}
 .old{background:#ffd84a;color:#111;padding:12px 14px;font-weight:600}
 </style></head>
 <body>
@@ -133,6 +136,7 @@ td .x{min-height:32px;padding:4px 8px}
       <div class="goalbar" id="goalbar"><div class="pb"><span id="gfill"></span></div><span id="gtext"></span></div>
       <button class="x" id="close" title="Close">X</button></div>
   </div>
+  <div class="upd" id="upd" hidden><span id="updtext"></span><button id="uppage" hidden>OPEN PAGE</button><button id="upgo">UPDATE</button></div>
   <div class="tabs" id="tabs"><button data-tab="now">NOW</button><button data-tab="plan">PLAN</button><button data-tab="stats">STATS</button><button data-tab="style">STYLE</button><button data-tab="setup">SETUP</button></div>
 </div>
 <div class="scroll" id="scroll">
@@ -181,18 +185,21 @@ td .x{min-height:32px;padding:4px 8px}
   </div>
 
   <div class="tab" id="t-style">
+    <h2>Avatar</h2>
+    <p class="hint">Who studies with you? Each one has a wardrobe of real looks and remembers the outfit of every break.</p>
+    <div class="gal who" id="who"></div>
     <h2 id="wardrobe">Wardrobe</h2>
-    <p class="hint">Real Kanye looks, 2004 to 2021. Press a break, then press the outfit you want for it. He wears it while you study up to that break, and during it.</p>
+    <p class="hint" id="wardhint"></p>
     <div class="fitbar"><div class="slots" id="slots"></div><div class="fitinfo" id="fitinfo"></div></div>
     <div class="gal" id="gal"></div>
-    <h2>What he does</h2>
-    <p class="hint">He takes turns doing these. The free time ones come while you study too, except the nap: asleep means the clock is paused because you are away. Switch off the ones you don't want, or press PLAY to see one now.</p>
+    <h2>Scenes and dances</h2>
+    <p class="hint">These take turns. The free time ones come while you study too, except the nap: asleep means the clock is paused because you are away. Switch off the ones you don't want, or press PLAY to see one now.</p>
     <div id="scenes"></div>
     <h2>Size on this screen</h2>
     <p class="hint">Each monitor remembers its own size.</p>
     <div class="ctrl" id="sizes"></div>
-    <h2>His lines</h2>
-    <p class="hint">Write what he says, in Arabic or English.</p>
+    <h2>Speech bubble</h2>
+    <p class="hint">Write your own lines, in Arabic or English.</p>
     <div id="lines"></div>
     <form class="add" data-add="line"><input maxlength="60" placeholder="Add a line" aria-label="Line" dir="auto"><button class="go">ADD</button></form>
     <div class="ctrl" style="margin-top:8px"><button id="onlymine">ONLY MY LINES: OFF</button><button id="dance">DANCE!</button></div>
@@ -213,16 +220,20 @@ td .x{min-height:32px;padding:4px 8px}
     <h2>App</h2>
     <div class="ctrl">
       <button id="sound">SOUND: ON</button>
-      <button id="hidefs" title="He disappears while a video, slideshow or game is full screen on his monitor">HIDE IN FULL SCREEN: ON</button>
-      <button id="hide">HIDE HIM</button>
+      <button id="hidefs" title="Hides while a video, slideshow or game is full screen on the same monitor">HIDE IN FULL SCREEN: ON</button>
+      <button id="hide">HIDE</button>
       <button id="login">START WITH LAPTOP: OFF</button>
       <button id="reset" class="warn">RESET TODAY</button>
       <button id="quit" class="warn">QUIT</button>
     </div>
+    <h2>Updates</h2>
+    <p class="hint" id="upline"></p>
+    <div class="ctrl"><button id="upcheck">CHECK NOW</button><button id="updates" title="Asks GitHub now and then if there is a new version. It never installs by itself.">TELL ME ABOUT NEW VERSIONS: ON</button></div>
     <div class="foot" id="foot"></div>
   </div>
 </div>
 <script src="sprite.js"></script>
+<script src="people.js"></script>
 <script src="scenes.js"></script>
 <script>
 {
@@ -261,16 +272,19 @@ function build(){
   [...$('rows').children].forEach((el,i)=>{const r=rules[i];icon(el.querySelector('canvas'),r.k);el.querySelector('.n').textContent=r.n.toUpperCase();el.querySelector('.m').textContent='EVERY '+dur(r.e)+' · '+dur(r.l)+' BREAK';el.querySelector('.pb span').style.background=r.c});
   $('rules').innerHTML=rules.map((r,i)=>`<tr><td><input data-f="n" data-i="${i}"></td><td><input type="number" min="1" data-f="e" data-i="${i}"></td><td><input type="number" min="1" data-f="l" data-i="${i}"></td><td><input type="color" data-f="c" data-i="${i}"></td><td><button class="fitb" data-slot="${i}"></button></td><td><button class="x" data-del="${i}" title="Remove">X</button></td></tr>`).join('');
   $('rules').querySelectorAll('[data-f]').forEach(el=>{el.value=rules[+el.dataset.i][el.dataset.f]||''});
-  $('rules').querySelectorAll('[data-slot]').forEach(b=>{const o=OUT[rules[+b.dataset.slot].o]||OUT.dropout;b.title=o.name+'. Press to change it';b.ariaLabel='Outfit: '+o.name;b.append(bust(o))});
+  $('rules').querySelectorAll('[data-slot]').forEach(b=>{const o=OUT[fitOf(rules[+b.dataset.slot],st.who)];b.title=o.name+'. Press to change it';b.ariaLabel='Outfit: '+o.name;b.append(bust(o))});
   $('presets').innerHTML=Object.keys(PRESETS).concat(st.preset==='Custom'?['Custom']:[]).map(k=>`<button data-pre="${k}" class="${k===st.preset?'on':''}">${k.toUpperCase()}</button>`).join('');
-  const role={};rules.forEach(r=>{(role[r.o]=role[r.o]||[]).push(r)});
+  const role={},worn=rules.map(r=>fitOf(r,st.who));rules.forEach((r,i)=>{(role[worn[i]]=role[worn[i]]||[]).push(r)});
   if(slot===null){const n=st.mode==='break'?st.rule:st.nextRule;slot=Math.max(0,rules.findIndex(r=>n&&r.n===n.n&&r.e===n.e))}
   slot=Math.max(0,Math.min(slot,rules.length-1));
-  fill('slots',rules.map((r,i)=>el('button',{className:i===slot?'on':'',data:{pickslot:i},title:'Choose the outfit for '+r.n},bust(OUT[r.o]||OUT.dropout),el('em',{textContent:r.n.replace(/ break$/i,'').toUpperCase(),css:'background:'+r.c}))));
+  fill('slots',rules.map((r,i)=>el('button',{className:i===slot?'on':'',data:{pickslot:i},title:'Choose the outfit for '+r.n},bust(OUT[worn[i]]),el('em',{textContent:r.n.replace(/ break$/i,'').toUpperCase(),css:'background:'+r.c}))));
   info();
-  fill('gal',Object.entries(OUT).sort((a,b)=>a[1].y-b[1].y).map(([k,o])=>{
+  const mine=Object.entries(OUT).filter(([k])=>whoOf(k)===st.who).sort((a,b)=>a[1].y-b[1].y);
+  $('wardhint').textContent=mine.length+' real looks of '+PEOPLE[st.who].name+', '+mine[0][1].y+' to '+mine[mine.length-1][1].y+'. Press a break, then press the outfit you want for it. It stays on while you study up to that break, and during it.';
+  fill('who',Object.entries(PEOPLE).map(([k,p])=>{const cv=el('canvas',{width:GW*3,height:GH*3});draw(cv,{},OUT[fitOf(rules[slot],k)],3);return el('button',{className:'card'+(k===st.who?' on':''),data:{who:k},ariaPressed:String(k===st.who)},cv,el('b',{textContent:p.name}))}));
+  fill('gal',mine.map(([k,o])=>{
     const open=isOpen(k),cv=el('canvas',{width:GW*3,height:GH*3});draw(cv,{},o,3);
-    const c=el('button',{className:'card'+(open?(rules[slot]||{}).o===k?' on':'':' lock'),data:{fit:k},ariaDisabled:String(!open)},cv,el('i',{textContent:o.y}),el('b',{textContent:o.name}));
+    const c=el('button',{className:'card'+(open?worn[slot]===k?' on':'':' lock'),data:{fit:k},ariaDisabled:String(!open)},cv,el('i',{textContent:o.y}),el('b',{textContent:o.name}));
     if(open)(role[k]||[]).forEach(r=>c.append(el('em',{textContent:r.n.replace(/ break$/i,'').toUpperCase(),css:'background:'+r.c})));
     else{const have=o.u.t==='hours'?st.totalHours:st.bestStreak;
       c.append(el('div',{className:'need',textContent:o.u.t==='hours'?Math.floor(have)+' / '+o.u.n+' HOURS TOTAL':have+' / '+o.u.n+' DAY STREAK'}),el('div',{className:'pb'},el('span',{css:'width:'+Math.min(100,have/o.u.n*100)+'%'})))}
@@ -280,7 +294,7 @@ function build(){
 // ---- wardrobe: slot = the break whose outfit is being chosen ----
 let slot=null;
 function bust(o){const s=2,c=el('canvas',{width:28*s,height:34*s}),x=c.getContext('2d');for(const l of parts({},o))paint(x,l,s,14,OY);return c} // head and chest
-function info(k){const r=st.rules[slot];if(!r){$('fitinfo').textContent='Add a break in SETUP first, then choose its outfit here.';return}const o=OUT[k||r.o]||OUT.dropout;$('fitinfo').replaceChildren(el('b',{textContent:k&&k!==r.o?o.name:r.n+': '+o.name}),' · '+o.y+'. '+o.what+'.')}
+function info(k){const r=st.rules[slot];if(!r){$('fitinfo').textContent='Add a break in SETUP first, then choose its outfit here.';return}const w=fitOf(r,st.who),o=OUT[k||w];$('fitinfo').replaceChildren(el('b',{textContent:k&&k!==w?o.name:r.n+': '+o.name}),' · '+o.y+'. '+o.what+'.')}
 // ---- the user's lists ----
 function lists(){
   fill('subs',st.subjects.map(s=>el('div',{className:'chip'+(s.n===st.subject?' on':'')},
@@ -289,7 +303,7 @@ function lists(){
   fill('tasks',st.tasks.map(t=>el('div',{className:'li'+(t.done?' done':'')},el('button',{className:'tick',textContent:t.done?'✓':'',ariaLabel:(t.done?'Untick ':'Tick ')+t.t,data:{act:'task-tick',id:t.id}}),el('div',{className:'tx',dir:'auto',textContent:t.t}),del('task-del',t.id,t.t))),
     'Nothing here yet. Finished tasks clear overnight, the rest stay.');
   fill('exams',st.exams.map(x=>{const n=daysTo(x.d);return el('div',{className:'li'+(n<0?' done':'')},el('div',{className:'tx',dir:'auto'},x.n,el('small',{textContent:noon(x.d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).toUpperCase()})),
-    el('span',{className:'big2',textContent:n<0?'DONE':n===0?'TODAY':n===1?'TOMORROW':n+' DAYS'}),del('exam-del',x.id,x.n))}),'Add an exam and he counts down the days above his head.');
+    el('span',{className:'big2',textContent:n<0?'DONE':n===0?'TODAY':n===1?'TOMORROW':n+' DAYS'}),del('exam-del',x.id,x.n))}),'Add an exam to see the days left above the clock.');
   fill('goals',[...new Set([...GOALS,st.goal])].sort((a,b)=>a-b).map(m=>el('button',{className:m===st.goal?'on':'',textContent:m?hm(m*60).toUpperCase():'OFF',data:{goal:m}})));
   fill('notes',st.notes.map(n=>el('div',{className:'li'},el('div',{className:'tx',dir:'auto'},n.t,el('small',{textContent:new Date(n.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).toUpperCase()+(n.sub?' · '+n.sub.toUpperCase():'')})),
     el('button',{className:'x2',textContent:'COPY',data:{act:'note-copy',id:n.id}}),del('note-del',n.id,'note'))),'Press Ctrl+Alt+N anywhere to save a thought without leaving your work.');
@@ -342,18 +356,22 @@ function live(){
   $('reading').hidden=onBreak;$('reading').textContent='READING MODE: '+(st.reading?'ON':'OFF');$('reading').classList.toggle('on',st.reading);
   const near=SIZES.reduce((a,b)=>Math.abs(b[1]-st.scale)<Math.abs(a[1]-st.scale)?b:a)[1];
   [...$('sizes').children].forEach(b=>b.classList.toggle('on',+b.dataset.size===near));
-  for(const[id,label,on]of[['sound','SOUND',st.sound],['hidefs','HIDE IN FULL SCREEN',st.hideFs],['login','START WITH LAPTOP',st.login],['keys','SHORTCUTS',st.keys]]){$(id).textContent=label+': '+(on?'ON':'OFF');$(id).classList.toggle('on',on)}
+  for(const[id,label,on]of[['sound','SOUND',st.sound],['hidefs','HIDE IN FULL SCREEN',st.hideFs],['login','START WITH LAPTOP',st.login],['keys','SHORTCUTS',st.keys],['updates','TELL ME ABOUT NEW VERSIONS',st.updates]]){$(id).textContent=label+': '+(on?'ON':'OFF');$(id).classList.toggle('on',on)}
   [...$('tb').children].forEach(b=>{b.disabled=+b.dataset.back*60>st.work+30});
   $('undo').hidden=!st.undo;if(st.undo)$('undotext').textContent=hm(st.undo)+' taken off. Study time is now '+hms(st.work)+'.';
-  $('hide').textContent=st.hidden?'SHOW HIM':'HIDE HIM';
+  const u=st.up,to='Version '+u.ver;
+  $('upd').hidden=!u.ver;$('uppage').hidden=u.note!=='load';$('upgo').disabled=!!u.busy;$('upgo').textContent=u.note==='load'?'TRY AGAIN':'UPDATE';
+  $('updtext').textContent=u.busy==='load'?'Getting '+to.toLowerCase()+'. The timer closes and opens again by itself.':u.note==='load'?'The update did not work. Nothing was changed.':to+' is ready. It takes a few seconds, and your study time stays.';
+  $('upcheck').disabled=!!u.busy;$('upline').textContent='You have version '+u.now+'. '+(u.busy==='check'?'Checking...':u.ver?to+' is ready, press UPDATE at the top.':u.note==='check'?'Could not reach GitHub. Try again later.':u.note==='newest'?'That is the newest one.':'');
+  $('hide').textContent=(st.hidden?'SHOW ':'HIDE ')+PEOPLE[st.who].short;
   for(const k in cards){const on=!st.offScenes.includes(k);cards[k].box.classList.toggle('on',on);cards[k].sw.textContent=on?'ON':'OFF';cards[k].sw.classList.toggle('on',on)}
   if(Date.now()>resetArm)$('reset').textContent='RESET TODAY';
 }
 let shapeKey='',listKey='',lastStats=0;
 function apply(s){
   st=s;
-  if(s.v!==4){$('old').hidden=false;document.querySelector('.head').hidden=$('scroll').hidden=true;return} // new files, old app still running
-  const key=JSON.stringify([s.rules,s.preset,s.unlocked,s.bestStreak,Math.floor(s.totalHours)]);
+  if(s.v!==5){$('old').hidden=false;document.querySelector('.head').hidden=$('scroll').hidden=true;return} // new files, old app still running
+  const key=JSON.stringify([s.who,s.rules,s.preset,s.unlocked,s.bestStreak,Math.floor(s.totalHours)]);
   if(key!==shapeKey&&!document.activeElement.matches('td input,td select')){shapeKey=key;build()}
   const lk=s.rev+s.date;if(lk!==listKey){listKey=lk;lists();lastStats=0}
   live();if(Date.now()-lastStats>10000){lastStats=Date.now();stats()}
@@ -370,20 +388,21 @@ for(const[w,title]of[['study','WORK AND MUSIC · WHILE YOU STUDY'],['break','FRE
 }
 let ct=0;
 setInterval(()=>{if(!st||!st.offScenes||$('t-style').hidden||document.hidden)return;ct++;
-  const fit=OUT[st.mode==='break'?st.rule.o:st.nextRule&&st.nextRule.o]||OUT.dropout;
+  const fit=OUT[fitOf(st.mode==='break'?st.rule:st.nextRule,st.who)];
   for(const k in cards){const b=cards[k].cv.getBoundingClientRect();if(b.bottom>0&&b.top<innerHeight)drawScene(cards[k].cv,SCENES[k].do(ct),fit,2)}
 },100);
 function show(t){document.querySelectorAll('.tab').forEach(e=>{e.hidden=e.id!=='t-'+t});[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('scroll').scrollTop=0}
 show('now');
 api.get().then(apply);api.on('state',apply);
 const pushRules=(rules,preset)=>act('rules',{rules,preset});
-const SIMPLE={endbreak:'end-break',snooze:'snooze',pause:'pause',reading:'reading',note:'note',note2:'note',copyall:'note-copy',sound:'sound',hidefs:'hidefs',hide:'hide',keys:'keys',quit:'quit',oldquit:'quit',onlymine:'only-mine',dance:'dance',timeundo:'time-undo'};
+const SIMPLE={endbreak:'end-break',snooze:'snooze',pause:'pause',reading:'reading',note:'note',note2:'note',copyall:'note-copy',sound:'sound',hidefs:'hidefs',hide:'hide',keys:'keys',quit:'quit',oldquit:'quit',onlymine:'only-mine',dance:'dance',timeundo:'time-undo',upgo:'up-go',uppage:'up-page',upcheck:'up-check',updates:'up-auto'};
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(SIMPLE[t.id])act(SIMPLE[t.id]);
   if(t.id==='close')api.send('close-panel');
   if(t.id==='login')act('login',{on:!st.login});
   if(d.tab)show(d.tab);
+  if(d.who)act('who',{k:d.who});
   if(d.play)act('scene-play',{k:d.play});
   const off=list=>act('scenes-off',{list}),of=w=>Object.keys(SCENES).filter(k=>SCENES[k].when===w);
   if(d.scene)off(st.offScenes.includes(d.scene)?st.offScenes.filter(k=>k!==d.scene):st.offScenes.concat(d.scene));
@@ -400,7 +419,7 @@ document.addEventListener('click',e=>{
   if(d.back)act('time-back',{m:+d.back});
   if(d.pickslot!=null){slot=+d.pickslot;build()}
   if(d.slot!=null){slot=+d.slot;build();show('style');$('wardrobe').scrollIntoView()}
-  if(d.fit&&isOpen(d.fit)&&st.rules[slot]){const r=JSON.parse(JSON.stringify(st.rules));r[slot].o=d.fit;pushRules(r,st.preset);act('try-fit',{o:d.fit})}
+  if(d.fit&&isOpen(d.fit)&&st.rules[slot]){const r=JSON.parse(JSON.stringify(st.rules));if(st.who==='ye')r[slot].o=d.fit;else r[slot].fits=Object.assign({},r[slot].fits,{[st.who]:d.fit});pushRules(r,st.preset);act('try-fit',{o:d.fit})}
   if(t.id==='reset'){if(Date.now()<resetArm){act('reset-today');resetArm=0}else{resetArm=Date.now()+3000;t.textContent='SURE? CLICK AGAIN'}}
   if(d.pre&&PRESETS[d.pre])pushRules(JSON.parse(JSON.stringify(PRESETS[d.pre])),d.pre);
   if(d.del!=null&&st.rules.length>1){const r=st.rules.slice();r.splice(+d.del,1);pushRules(r,'Custom')}

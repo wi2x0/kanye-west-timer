@@ -138,6 +138,6 @@ function drawScene(cv,s,o,sc,over){
   const c=cv.getContext('2d',{willReadFrequently:true});c.clearRect(0,0,cv.width,cv.height);
   if(s.back)paint(c,s.back,sc,SOX,OY);
   for(const l of parts(Object.assign({},s.pose,over),o))paint(c,l,sc,SOX,OY);
-  if(s.front)paint(c,s.front,sc,SOX,OY);
+  if(s.front){const B=PEOPLE[o&&o.who||'ye'].body;paint(c,s.front.map(r=>r[4]===P.sk?[...r.slice(0,4),B.sk,r[5]]:r[4]===P.skS?[...r.slice(0,4),B.skS,r[5]]:r),sc,SOX,OY)} // fingers in the avatar's own skin colour
 }
 if(typeof module!=='undefined')module.exports={SCENES};

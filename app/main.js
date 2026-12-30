@@ -2,8 +2,9 @@
 const { app, BrowserWindow, ipcMain, screen, Tray, Menu, Notification, nativeImage, powerMonitor, globalShortcut, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { OUT } = require('./sprite.js');
+const { OUT, PEOPLE } = require('./people.js');
 const watchFullscreen = require('./fullscreen.js');
+const update = require('./update.js');
 
 // ---------- keep everything inside the app's own folder ----------
 function pickDataDir() {
@@ -62,7 +63,9 @@ let S = {
   unlocked: [], bestStreak: 0,
   sizes: {},                   // { display id: scale }
   offScenes: [],               // ids of scenes.js scenes the user switched off
-  hideFs: true, keys: true
+  hideFs: true, keys: true,
+  who: 'ye',                   // the avatar on the screen: a key of PEOPLE
+  updates: true, ver: null     // ask GitHub for new versions, the version that ran last
 };
 for (const f of [STATE_FILE, BACKUP_FILE]) {
   if (!fs.existsSync(f)) continue;
@@ -74,9 +77,18 @@ for (const f of [STATE_FILE, BACKUP_FILE]) {
 }
 S.mode = 'focus'; S.rule = null; S.left = 0; // never resume mid-break after a restart
 S.reading = false; S.snooze = null;
+{ // except right after an update: then he goes on where he was
+  const z = S.resume, gone = z ? (Date.now() - z.at) / 1000 : 0; delete S.resume;
+  if (z && gone >= 0 && gone < 600 && S.date === today()) {
+    S.reading = z.reading; S.snooze = z.snooze;
+    if (z.rule && z.left > gone) { S.mode = 'break'; S.rule = z.rule; S.left = z.left - gone; }
+  }
+}
 S.bestStreak = Math.max(S.bestStreak, S.streak);
 delete S.walking; // walking was removed
 for (const r of S.rules) if (!Object.hasOwn(OUT, r.o)) r.o = 'dropout'; // an outfit that no longer exists
+if (!Object.hasOwn(PEOPLE, S.who)) S.who = 'ye';
+const avatar = () => PEOPLE[S.who].name;
 
 let rev = 0; // goes up when a list changes, so the panel knows when to redraw
 function rollDay() {
@@ -238,7 +250,7 @@ const KEYS = [
   { id: 'snooze', key: 'Ctrl+Alt+S', label: 'Snooze the break', run: snoozeBreak },
   { id: 'reading', key: 'Ctrl+Alt+R', label: 'Reading mode', run: toggleReading },
   { id: 'note', key: 'Ctrl+Alt+N', label: 'Quick note', run: () => openNote() },
-  { id: 'hide', key: 'Ctrl+Alt+H', label: 'Hide / show him', run: () => toggleHidden() }
+  { id: 'hide', key: 'Ctrl+Alt+H', label: 'Hide / show the avatar', run: () => toggleHidden() }
 ];
 function bindKeys() {
   globalShortcut.unregisterAll();
@@ -251,7 +263,7 @@ let loginOn = false;
 function snapshot() {
   const u = upcoming();
   return {
-    v: 4, date: S.date, work: S.work, mode: S.mode, left: S.left, rule: S.rule, paused: S.paused, idle: idleNow,
+    v: 5, who: S.who, date: S.date, work: S.work, mode: S.mode, left: S.left, rule: S.rule, paused: S.paused, idle: idleNow,
     reading: S.reading, sound: S.sound, rapFit: S.rapFit, rules: S.rules, preset: S.preset,
     streak: (S.lastStreakDate === S.date || S.lastStreakDate === dayBefore(S.date)) ? S.streak : 0,
     next: u.at, nextRule: u.rule, snoozed: u.snoozed, snoozeLen: SNOOZE,
@@ -265,6 +277,7 @@ function details() { // only the panel needs these
   return {
     rev, login: loginOn, dataDir: DATA_DIR, history: S.history, subLog: S.subLog, tasks: S.tasks, notes: S.notes,
     unlocked: S.unlocked, bestStreak: S.bestStreak, totalHours: totalWork() / 3600,
+    updates: S.updates, up: update.U,
     hideFs: S.hideFs, hidden: userHidden, keys: S.keys, keyList: KEYS.map(k => ({ key: k.key, label: k.label, ok: !!k.ok }))
   };
 }
@@ -460,6 +473,7 @@ const ACTS = {
   'note-del': (a) => { S.notes = drop(S.notes, a.id); },
   'note-copy': (a) => { clipboard.writeText(S.notes.filter(n => a.id == null || n.id === a.id).map(n => n.t).join('\n\n')); },
   // style
+  who: (a) => { if (!Object.hasOwn(PEOPLE, a.k) || a.k === S.who) return; S.who = a.k; if (userHidden) toggleHidden(); pushState(); send('say', PEOPLE[a.k].hi); },
   'line-add': (a) => { const t = clip(a.t, 60); if (t) { S.lines.push({ id: ++S.seq, t }); send('say', t); } },
   'line-del': (a) => { S.lines = drop(S.lines, a.id); if (!S.lines.length) S.onlyMine = false; },
   'only-mine': () => { S.onlyMine = !S.onlyMine && S.lines.length > 0; },
@@ -471,8 +485,17 @@ const ACTS = {
   // setup
   hidefs: () => { S.hideFs = !S.hideFs; watchFs(); },
   hide: toggleHidden,
-  keys: () => { S.keys = !S.keys; bindKeys(); }
+  keys: () => { S.keys = !S.keys; bindKeys(); },
+  'up-check': () => update.check(true),
+  'up-auto': () => { S.updates = !S.updates; if (S.updates) update.check(false); },
+  'up-page': update.page,
+  'up-go': () => update.install(() => { S.resume = { at: Date.now(), rule: S.mode === 'break' ? S.rule : null, left: S.left, reading: S.reading, snooze: S.snooze }; })
 };
+let toldUp = null; // he says it once, the panel keeps showing it
+function onUpdate() {
+  if (update.U.ver && toldUp !== update.U.ver) { toldUp = update.U.ver; send('say', 'NEW VERSION IS HERE. CLICK ME'); }
+  buildTray(); pushState();
+}
 ipcMain.on('act', (e, a) => {
   if (!a || !Object.hasOwn(ACTS, a.type)) return;
   ACTS[a.type](a); if (a.type !== 'note-copy') rev++; changed();
@@ -488,9 +511,11 @@ function buildTray() {
     { label: 'Subject', enabled: S.subjects.length > 0, submenu: S.subjects.map(s => ({ label: s.n, type: 'checkbox', checked: s.n === S.subject, click: run(() => ACTS.subject(s)) })) },
     { label: 'Quick note', click: openNote },
     { label: 'Take minutes off', submenu: [5, 10, 15, 30, 60].map(m => ({ label: m + ' min', click: run(() => timeBack(m)) })) },
+    { label: 'Avatar', submenu: Object.entries(PEOPLE).map(([k, p]) => ({ label: p.name, type: 'checkbox', checked: k === S.who, click: run(() => ACTS.who({ k })) })) },
     { type: 'separator' },
-    { label: userHidden ? 'Show him' : 'Hide him', click: run(toggleHidden) },
-    { label: 'Bring him here', click: run(() => { const c = screen.getCursorScreenPoint(); place(c.x - W() / 2, c.y - H() / 2); S.pos = { ...pos }; userHidden = false; applyVisible(); fitSize(); }) },
+    { label: (userHidden ? 'Show ' : 'Hide ') + avatar(), click: run(toggleHidden) },
+    { label: 'Bring ' + avatar() + ' here', click: run(() => { const c = screen.getCursorScreenPoint(); place(c.x - W() / 2, c.y - H() / 2); S.pos = { ...pos }; userHidden = false; applyVisible(); fitSize(); }) },
+    ...(update.U.ver ? [{ label: 'Update to ' + update.U.ver, enabled: !update.U.busy, click: run(ACTS['up-go']) }] : []),
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]));
@@ -511,6 +536,9 @@ if (primary) {
       buildTray();
     } catch (e) {}
     watchFs();
+    if (S.ver && S.ver !== app.getVersion()) setTimeout(() => send('say', 'UPDATED TO ' + app.getVersion()), 5000);
+    S.ver = app.getVersion(); dirty = true;
+    update.watch(() => S.updates, onUpdate);
     let last = Date.now();
     setInterval(() => {
       const now = Date.now(); const dt = (now - last) / 1000; last = now;

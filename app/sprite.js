@@ -63,28 +63,46 @@ const OUT={
     legs(g){const d=inside(g);d(-7,35,3,4,'#26262d');d(4,35,3,4,'#26262d');d(-7,35,3,1,'#454550');d(4,35,3,1,'#454550')}}
 };
 
-// ---- his body, as a list of layers from back to front ----
-const GW=36,GH=55,OX=18,OY=7; // canvas of just him, in cells
+// ---- the avatars. Kanye is here, the others are in people.js ----
+// def = outfit when nothing else fits, fit = first outfit per kind of break, body = skin, leg positions and widths,
+// back(h,o) = hair behind the shoulders, head(h,o,f) = the whole head (Kanye's is in parts() below)
+const PEOPLE={ye:{name:'Kanye West',short:'YE',def:'dropout',fit:{},hi:'LOCK IN.',lines:null,body:{sk:P.sk,skS:P.skS,lw:6,lx:[-7,1],fx:[-9,1],fw:8,slim:0}}};
+const whoOf=k=>OUT[k]&&(OUT[k].who||'ye');
+// the outfit an avatar wears for a break: Kanye's is rule.o, the others' are in rule.fits
+function fitOf(r,who){const w=PEOPLE[who]?who:'ye',k=r&&(w==='ye'?r.o:(r.fits||{})[w]);return Object.hasOwn(OUT,k)&&whoOf(k)===w?k:PEOPLE[w].fit[r&&r.k]||PEOPLE[w].def}
+
+// ---- the body, as a list of layers from back to front ----
+const GW=36,GH=57,OX=18,OY=9; // canvas of just him, in cells
 // pose: bob (upper body down), nod/hx (head), dx (all of him), sit, lh/rh (hand, top left corner of a 4 x 4 box, in scene coordinates: dx is not added), ll/rl ([sideways, up] of a foot), mouth, face, phones, hat, mark
 function parts(f,o){
-  o=o||OUT.dropout;const dx=f.dx||0,sit=f.sit?7:0,b=(f.bob||0)+sit,L=[];
+  o=o||OUT.dropout;const me=PEOPLE[o.who||'ye'],B=me.body,sl=B.slim,lw=o.lw||B.lw,dx=f.dx||0,sit=f.sit?7:0,b=(f.bob||0)+sit,L=[];
   const layer=(oy,ox)=>{const l=[];L.push(l);return(x,y,w,h,c,no)=>{if(w>0&&h>0)l.push([x+dx+(ox||0),y+oy,w,h,c,no])}};
   if(o.back)o.back(layer(b));
-  const feet=(g,x,up)=>{const y=43-up-(o.tall?3:0),w=o.big?9:8;g(x-(o.big&&x<0?1:0),y,w,45-up-y,o.shoe);g(x-(o.big&&x<0?1:0),45-up-(o.big?1:0),w,o.big?2:1,o.sole,1);if(o.slide)g(x+1,43-up,6,1,o.slide,1)};
+  if(me.back)me.back(layer(b+(f.nod||0),f.hx||0),o);
+  const feet=(g,x,up)=>{const y=43-up-(o.tall?3:0),w=B.fw+(o.big?1:0);g(x-(o.big&&x<0?1:0),y,w,45-up-y,o.shoe);g(x-(o.big&&x<0?1:0),45-up-(o.big?1:0),w,o.big?2:1,o.sole,1);if(o.slide)g(x+1,43-up,6,1,o.slide,1)};
+  // dress or long coat: gets wider from the waist (top) to the hem, and follows the feet. len = hem, w = width there
+  const skirt=(g,ll,rl)=>{const k=o.skirt,top=29+b,hem=Math.max(top+5,k.len-Math.min(ll[1],rl[1])),w0=B.waist?6:7,half=y=>{const u=Math.min(1,Math.max(0,(y-top)/(hem-1-top)));return Math.round(w0+(k.w/2-w0)*(k.mermaid?u*u*u:Math.sqrt(u)))};
+    for(let y=top;y<hem;y++){const u=(y-top)/(hem-top),l=half(y)-Math.round(Math.min(0,ll[0])*u),r=half(y)+Math.round(Math.max(0,rl[0])*u);g(-l,y,l+r,1,k.c);g(r-3,y,3,1,k.cS,1)}
+    if(k.draw)k.draw(inside(g),top,hem,half)};
   if(!sit){
     const g=layer(0),ll=f.ll||[0,0],rl=f.rl||[0,0],top=Math.min(33,29+b);
-    [[-7,-9,ll,-2],[1,1,rl,1]].forEach(([x,s,[off,up],shade])=>{const knee=36-Math.round(up/2);g(x+Math.round(off/2),top,6,knee-top+1,o.pants);g(x+off,knee,6,Math.max(1,43-up-knee),o.pants);g(shade+off,knee,1,Math.max(1,43-up-knee),o.pantsS,1);g(shade+Math.round(off/2),top,1,knee-top,o.pantsS,1);feet(g,s+off,up)});
-    g(-7,top,14,3,o.pants);
+    [[B.lx[0],B.fx[0],ll,B.lx[0]+lw-1],[B.lx[1],B.fx[1],rl,B.lx[1]]].forEach(([x,s,[off,up],shade])=>{const knee=36-Math.round(up/2);g(x+Math.round(off/2),top,lw,knee-top+1,o.pants);g(x+off,knee,lw,Math.max(1,43-up-knee),o.pants);g(shade+off,knee,1,Math.max(1,43-up-knee),o.pantsS,1);g(shade+Math.round(off/2),top,1,knee-top,o.pantsS,1);feet(g,s+off,up)});
+    g(B.lx[0],top,B.lx[1]+lw-B.lx[0],3,o.pants);
     if(o.legs)o.legs((x,y,w,h,c,no)=>g(x,y+(y<32?b:0),w,h,c,no));
   }
   // upper body
   const t=layer(b),wide=o.puff?2:o.wide?1:0;
-  t(-7,15,14,1,o.top);t(-8-wide,16,16+2*wide,14,o.top);t(5+wide,17,3,13,o.topS,1);
-  t(-3,13,6,3,P.skS);
+  if(o.skirt&&!sit)skirt((x,y,w,h,c,no)=>t(x,y-b,w,h,c,no),f.ll||[0,0],f.rl||[0,0]); // same layer as the top, so there is no dark line at the waist
+  t(-7+sl,15,14-2*sl,1,o.top);
+  if(B.waist){t(-7,16,14,7,o.top);t(-6,23,12,7,o.top);t(5,17,2,6,o.topS,1);t(4,23,2,7,o.topS,1)}
+  else{t(-8-wide+sl,16,16+2*(wide-sl),14,o.top);t(5+wide-sl,17,3,13,o.topS,1)}
+  t(-3+(B.waist||0),13,6-2*(B.waist||0),3,B.skS);
   if(o.body)o.body(t);
-  if(sit){const g=layer(0);[[-9,-9],[1,1]].forEach(([x,s])=>{g(x,35,8,6,o.pants);g(x+(x<0?1:1),40,6,3,o.pantsS);feet(g,s,0)})}
+  if(sit){const g=layer(0);[[B.lx[0]-2,B.fx[0]],[B.lx[1],B.fx[1]]].forEach(([x,s])=>{g(x,35,lw+2,6,o.pants);g(x+1,40,lw,3,o.pantsS);feet(g,s,0)});
+    if(o.skirt){const k=o.skirt,s=layer(0),h=k.len>40?9:6;s(-9,34,18,h,k.c);s(6,35,3,h-1,k.cS,1);for(const x of[-5,-1,3])s(x,36,1,h-2,k.cS,1)}}
   // head
   const h=layer(b+(f.nod||0),f.hx||0),d=inside(h),hr=o.hair||P.hr;
+  if(me.head)me.head(h,o,f);else{
   h(-5,0,10,1,hr);h(-6,1,12,1,hr);h(-7,2,14,4,hr);h(-8,7,1,3,P.skS);h(7,7,1,3,P.skS);
   h(-7,5,14,7,P.sk);h(-6,12,12,2,P.sk);d(-7,4,14,1,hr);d(-7,5,1,2,hr);d(6,5,1,2,hr);d(6,7,1,5,P.skS);d(5,12,1,2,P.skS);
   if(f.face==='annoyed'){d(-6,5,2,1,P.hr);d(-4,6,2,1,P.hr);d(4,5,2,1,P.hr);d(2,6,2,1,P.hr);[-5,2].forEach(x=>{d(x,7,3,2,P.eye);d(x<0?-4:2,7,2,2,P.pu)})}
@@ -94,20 +112,23 @@ function parts(f,o){
   d(-1,8,2,2,P.skS);d(-2,10,4,1,P.skS);
   d(-7,8,1,4,P.bd);d(6,8,1,4,P.bd);d(-6,11,2,2,P.bd);d(4,11,2,2,P.bd);d(-4,11,8,1,P.bd);d(-6,13,12,1,P.bd);d(-1,13,2,1,P.bd);
   if(f.mouth){d(-3,12,6,1,P.mo);d(-2,13,4,1,P.mo);if(f.mouth>1)d(-2,12,4,1,'#fff')}else d(-2,12,4,1,P.lip);
+  }
   if(o.head)o.head(h);
   if(f.phones){h(-7,-1,14,2,'#2f3340');h(-10,6,3,5,'#ff5a3d');h(7,6,3,5,'#ff5a3d')}
   if(f.hat){h(-6,-1,12,3,'#ffffff');h(-8,-4,16,4,'#ffffff');d(-6,1,12,1,'#d7dce2');d(-3,-4,1,3,'#d7dce2');d(2,-4,1,3,'#d7dce2')}
   // arms: shoulder and hand are given, the elbow is worked out
   for(const s of[-1,1]){
-    const a=layer(0),n=o.puff||o.wide?4:3,sx=s<0?-7-n-(wide?1:0):6+(wide?1:0),sy=17+b,g=s<0?f.lh:f.rh;let[hx,hy]=g?[g[0]-dx+(s<0?0:4-n),g[1]]:[s<0?-8-n-wide:7+wide,30+(f.bob||0)*.5+sit*.6];
+    const a=layer(0),n=o.puff||o.wide?4:3,sx=s<0?-7-n-(wide?1:0)+sl:6+(wide?1:0)-sl,sy=17+b,g=s<0?f.lh:f.rh;let[hx,hy]=g?[g[0]-dx+(s<0?0:4-n),g[1]]:[s<0?-8-n-wide+sl:7+wide-sl,30+(f.bob||0)*.5+sit*.6];
     let vx=hx-sx,vy=hy-sy,D=Math.hypot(vx,vy)||1;if(D>13.2){hx=sx+vx*13.2/D;hy=sy+vy*13.2/D;vx=hx-sx;vy=hy-sy;D=13.2}
     const l=Math.min(6.7,Math.hypot(D/2,4)),p=Math.sqrt(Math.max(0,l*l-D*D/4));let nx=-vy/D,ny=vx/D;if(s*nx+.7*ny<0){nx=-nx;ny=-ny}
     const ex=sx+vx/2+nx*p,ey=sy+vy/2+ny*p,seen=new Set(),N=14;
     for(let i=0;i<=N;i++){const u=i/N*2,[x,y]=u<=1?[sx+(ex-sx)*u,sy+(ey-sy)*u]:[ex+(hx-ex)*(u-1),ey+(hy-ey)*(u-1)],X=Math.round(x),Y=Math.round(y),bare=o.short&&i>o.short;
-      const extra=(o.arm||[]).find(z=>z[0]===i),c=bare?P.sk:i>=N-2&&o.cuff?o.cuff:extra?extra[1]:o.band?o.band[Math.floor(i/3)%2]:o.sl||o.top;
+      const extra=(o.arm||[]).find(z=>z[0]===i),c=bare?B.sk:i>=N-2&&o.cuff?o.cuff:extra?extra[1]:o.band?o.band[Math.floor(i/3)%2]:o.sl||o.top;
       a(X,Y,n,n,c)}
-    a(Math.round(hx),Math.round(hy)+1,n,3,o.hand||P.sk);
+    a(Math.round(hx),Math.round(hy)+1,n,3,o.hand||B.sk);
   }
+  if(me.over)me.over(layer(b+(f.nod||0),f.hx||0),o);
+  if(o.over)o.over(layer(b));
   // mood marks beside his head
   if(f.mark){const m=layer(sit),W='#cfe6ff',Y='#ffd84a',R='#ff4b3a';
     if(f.mark==='z'){m(11,2,4,1,W);m(13,3,1,1,W);m(12,4,1,1,W);m(11,5,4,1,W)}
@@ -129,4 +150,4 @@ function draw(cv,f,o,s){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.
 // icons for the panel's break rows
 const ICON={water:[[3,1,4,1,'#2b6cb0'],[2,2,6,9,'#86d0f5'],[3,3,1,6,'#cdeffc',1]],coffee:[[1,2,8,1,'#f4f1ea'],[2,3,6,8,'#f4f1ea'],[2,6,6,3,'#9b6a3c',1],[4,0,1,1,'#bbb',1]],reels:[[2,0,6,11,'#1c1c1c'],[3,1,4,8,'#ff4fa3',1],[4,9,2,1,'#555',1]],meal:[[1,3,8,3,'#d9913b'],[1,6,8,1,'#5fae3a'],[1,7,8,2,'#5a2d16'],[1,9,8,2,'#d9913b'],[3,4,1,1,'#f6e3b5',1],[6,4,1,1,'#f6e3b5',1]],break:[[2,2,6,9,'#f4f1ea'],[2,5,6,2,'#3aa0ff',1]]};
 function icon(cv,k){cv.width=10*4;cv.height=12*4;const c=cv.getContext('2d'),s=4;const R=ICON[k]||ICON.break;c.fillStyle=P.o;R.forEach(([x,y,w,h,,no])=>{if(!no)c.fillRect(x*s,y*s,w*s,(h+1)*s)});R.forEach(([x,y,w,h,col])=>{c.fillStyle=col;c.fillRect((x)*s,(y)*s,w*s,h*s)})}
-if(typeof module!=='undefined')module.exports={OUT};
+if(typeof module!=='undefined')module.exports={OUT,PEOPLE,P,inside,fitOf};
